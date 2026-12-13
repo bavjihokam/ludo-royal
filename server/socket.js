@@ -56,6 +56,65 @@ function attachSocketServer(httpServer) {
   const matchmaking = new MatchmakingService();
   const userSockets = new Map(); // userId -> Set<socketId>
   const activeMatches = new Map(); // matchId -> { state, roomCode, isTestRoom, timer, botTimer, busy }
+  const voiceChannels = new Map(); // channelKey -> Map<userId, { userId, username, avatar, muted, socketId }>
+
+  function normalizeVoiceChannel(channelType, channelId) {
+    const type = channelType === "room" ? "room" : channelType === "match" ? "match" : null;
+    const rawId = String(channelId || "").trim();
+    if (!type || !rawId || rawId.length > 80) return null;
+    const id = type === "room" ? rawId.toUpperCase() : rawId;
+    return { type, id, channelKey: `${type}:${id}` };
+  }
+
+  function getVoicePeerList(channelKey) {
+    const map = voiceChannels.get(channelKey);
+    if (!map) return [];
+    return Array.from(map.values()).map((p) => ({
+      userId: p.userId,
+      username: p.username,
+      avatar: p.avatar,
+      muted: Boolean(p.muted),
+    }));
+  }
+
+  async function verifyVoiceChannelMember(channel, userId) {
+    const db = await getDb();
+    if (channel.type === "room") {
+      const room = await db.collection("rooms").findOne({ roomCode: channel.id });
+      if (!room) return false;
+      return (room.players || []).some((p) => String(p.userId) === String(userId));
+    }
+    const entry = await loadMatchEntry(channel.id);
+    if (!entry) return false;
+    return (entry.state.players || []).some((p) => String(p.userId) === String(userId));
+  }
+
+  function leaveVoiceChannel(socket, channelKeyOverride) {
+    const key = channelKeyOverride || socket.voiceChannelKey;
+    if (!key) return;
+    const map = voiceChannels.get(key);
+    if (map && socket.user) {
+      const existing = map.get(String(socket.user.userId));
+      if (existing && existing.socketId === socket.id) {
+        map.delete(String(socket.user.userId));
+        if (map.size === 0) voiceChannels.delete(key);
+        io.to(`voice:${key}`).emit("voice:peer_left", {
+          channelKey: key,
+          userId: String(socket.user.userId),
+        });
+        io.to(`voice:${key}`).emit("voice:peers", {
+          channelKey: key,
+          peers: getVoicePeerList(key),
+        });
+        io.to(key).emit("voice:peers", {
+          channelKey: key,
+          peers: getVoicePeerList(key),
+        });
+      }
+    }
+    socket.leave(`voice:${key}`);
+    if (socket.voiceChannelKey === key) socket.voiceChannelKey = null;
+  }
 
   function clearMatchTimers(entry) {
     if (!entry) return;
@@ -790,6 +849,7 @@ function attachSocketServer(httpServer) {
       try {
         const code = roomCode || socket.currentRoomCode;
         if (!code) return cb?.({ ok: true });
+        leaveVoiceChannel(socket, `room:${String(code).toUpperCase()}`);
         socket.leave(`room:${code}`);
         socket.currentRoomCode = null;
         const res = await leaveRoom({ roomCode: code, userId: user.userId });
@@ -1028,16 +1088,16 @@ function attachSocketServer(httpServer) {
       }
     });
 
-    socket.on("match:chat", ({ matchId, message } = {}, cb) => {
-      const rl = checkRateLimit(`chat:${user.userId}`, 12, 20_000);
+    socket.on("match:chat", async ({ matchId, message } = {}, cb) => {
+      const rl = checkRateLimit(`chat:${user.userId}`, 15, 20_000);
       if (!rl.ok) return cb?.({ ok: false, error: "Chat cooldown active." });
 
-      const clean = sanitizeText(message, 120);
+      const clean = sanitizeText(message, 160);
       if (!clean) return cb?.({ ok: false, error: "Empty message." });
 
       const chatMsg = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        userId: user.userId,
+        userId: String(user.userId),
         username: user.username,
         avatar: user.avatar,
         message: clean,
@@ -1045,11 +1105,154 @@ function attachSocketServer(httpServer) {
       };
       io.to(`match:${matchId}`).emit("match:chat_message", chatMsg);
       io.to(`spectator:${matchId}`).emit("match:chat_message", chatMsg);
+      try {
+        const db = await getDb();
+        await db.collection("matches").updateOne(
+          { matchId: String(matchId) },
+          { $push: { chatMessages: { $each: [chatMsg], $slice: -50 } } }
+        );
+      } catch {
+        // Non-fatal persistence
+      }
+      cb?.({ ok: true, msg: chatMsg });
+    });
+
+    socket.on("room:chat", async ({ roomCode, message } = {}, cb) => {
+      const rl = checkRateLimit(`roomchat:${user.userId}`, 15, 20_000);
+      if (!rl.ok) return cb?.({ ok: false, error: "Chat cooldown active." });
+
+      const code = String(roomCode || "").trim().toUpperCase();
+      const clean = sanitizeText(message, 160);
+      if (!code || !clean) return cb?.({ ok: false, error: "Empty message." });
+
+      try {
+        const allowed = await verifyVoiceChannelMember(
+          { type: "room", id: code, channelKey: `room:${code}` },
+          user.userId
+        );
+        if (!allowed) return cb?.({ ok: false, error: "You are not in this room." });
+
+        const chatMsg = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          userId: String(user.userId),
+          username: user.username,
+          avatar: user.avatar,
+          message: clean,
+          timestamp: Date.now(),
+        };
+        io.to(`room:${code}`).emit("room:chat_message", chatMsg);
+        const db = await getDb();
+        await db.collection("rooms").updateOne(
+          { roomCode: code },
+          { $push: { chatMessages: { $each: [chatMsg], $slice: -50 } } }
+        );
+        cb?.({ ok: true, msg: chatMsg });
+      } catch (err) {
+        cb?.({ ok: false, error: err.message });
+      }
+    });
+
+    // ---------- Live Voice Chat (WebRTC Peer-to-Peer Signaling) ----------
+    socket.on("voice:peers_get", async ({ channelType, channelId } = {}, cb) => {
+      const channel = normalizeVoiceChannel(channelType, channelId);
+      if (!channel) return cb?.({ ok: false, error: "Invalid voice channel." });
+      cb?.({ ok: true, channelKey: channel.channelKey, peers: getVoicePeerList(channel.channelKey) });
+    });
+
+    socket.on("voice:join", async ({ channelType, channelId, muted = false } = {}, cb) => {
+      try {
+        const channel = normalizeVoiceChannel(channelType, channelId);
+        if (!channel) return cb?.({ ok: false, error: "Invalid voice channel." });
+
+        const allowed = await verifyVoiceChannelMember(channel, user.userId);
+        if (!allowed) return cb?.({ ok: false, error: "Not a participant in this room/match." });
+
+        if (socket.voiceChannelKey && socket.voiceChannelKey !== channel.channelKey) {
+          leaveVoiceChannel(socket, socket.voiceChannelKey);
+        }
+
+        if (!voiceChannels.has(channel.channelKey)) {
+          voiceChannels.set(channel.channelKey, new Map());
+        }
+        const map = voiceChannels.get(channel.channelKey);
+        map.set(String(user.userId), {
+          userId: String(user.userId),
+          username: user.username,
+          avatar: user.avatar || "crown",
+          muted: Boolean(muted),
+          socketId: socket.id,
+        });
+
+        socket.join(`voice:${channel.channelKey}`);
+        socket.voiceChannelKey = channel.channelKey;
+
+        const peers = getVoicePeerList(channel.channelKey);
+        io.to(`voice:${channel.channelKey}`).emit("voice:peers", {
+          channelKey: channel.channelKey,
+          peers,
+        });
+        io.to(channel.channelKey).emit("voice:peers", {
+          channelKey: channel.channelKey,
+          peers,
+        });
+        cb?.({ ok: true, channelKey: channel.channelKey, peers });
+      } catch (err) {
+        cb?.({ ok: false, error: err.message });
+      }
+    });
+
+    socket.on("voice:leave", ({ channelType, channelId } = {}, cb) => {
+      const channel = normalizeVoiceChannel(channelType, channelId);
+      leaveVoiceChannel(socket, channel?.channelKey);
+      cb?.({ ok: true });
+    });
+
+    socket.on("voice:mute_state", ({ channelType, channelId, muted = false } = {}, cb) => {
+      const channel = normalizeVoiceChannel(channelType, channelId);
+      if (!channel) return cb?.({ ok: false });
+      const map = voiceChannels.get(channel.channelKey);
+      if (map && map.has(String(user.userId))) {
+        const entry = map.get(String(user.userId));
+        entry.muted = Boolean(muted);
+        const peers = getVoicePeerList(channel.channelKey);
+        io.to(`voice:${channel.channelKey}`).emit("voice:peers", {
+          channelKey: channel.channelKey,
+          peers,
+        });
+        io.to(channel.channelKey).emit("voice:peers", {
+          channelKey: channel.channelKey,
+          peers,
+        });
+      }
+      cb?.({ ok: true });
+    });
+
+    socket.on("voice:signal", ({ channelType, channelId, toUserId, kind, payload } = {}, cb) => {
+      const rl = checkRateLimit(`vsig:${user.userId}`, 240, 30_000);
+      if (!rl.ok) return cb?.({ ok: false, error: "Signal rate limit exceeded." });
+
+      const channel = normalizeVoiceChannel(channelType, channelId);
+      if (!channel || !toUserId || !["offer", "answer", "ice", "hangup"].includes(kind)) {
+        return cb?.({ ok: false, error: "Invalid signal." });
+      }
+      if (socket.voiceChannelKey !== channel.channelKey) {
+        return cb?.({ ok: false, error: "Join voice first." });
+      }
+
+      io.to(`user:${String(toUserId)}`).emit("voice:signal", {
+        channelKey: channel.channelKey,
+        fromUserId: String(user.userId),
+        fromUsername: user.username,
+        fromAvatar: user.avatar || "crown",
+        kind,
+        payload,
+      });
       cb?.({ ok: true });
     });
 
     // ---------- Disconnect & Reconnection ----------
     socket.on("disconnect", async () => {
+      leaveVoiceChannel(socket);
       matchmaking.removePlayer(user.userId);
       io.to("lobby:public").emit("matchmaking:queues", matchmaking.getQueueSnapshot());
 

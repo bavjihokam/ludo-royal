@@ -35,6 +35,10 @@
   - Designated `TEST MODE` rooms display a visible banner to all participants, exclude rankings/rewards, require explicit confirmation for 1–6 test dice, and support reset & QA stepping.
 - [x] **Module 10, 12, 14, 15 — User Management, Broadcast Notifications, All 20+ MongoDB Collections & All 17 Admin Routes:**
   - All 17 required `/admin/*` pages implemented and verified.
+- [x] **Live Player Communications — WebRTC Voice Chat + Live Text Chat & Quick Emojis (`components/comms/LiveCommsPanel.jsx`, `actions/live-comms.js`, `server/socket.js`):**
+  - Available in both Live Matches (`GameArena`) and Waiting Room Lobby (`LobbyClient`) via compact floating/header controls.
+  - Real-time peer-to-peer WebRTC voice audio with mic mute/unmute, speaker mute, per-player mute, speaking pulse indicator on player pills, and dual signaling (Socket.IO + MongoDB TTL `rtc_signals`/`rtc_presence` fallback for Vercel serverless).
+  - Persistent live text chat + quick emoji phrases + unread badge + non-intrusive toast notification.
 
 ---
 

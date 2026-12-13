@@ -18,6 +18,7 @@ import {
   Zap,
 } from "lucide-react";
 import AvatarBadge from "@/components/common/AvatarBadge";
+import LiveCommsPanel from "@/components/comms/LiveCommsPanel";
 import { COLOR_THEMES } from "@/lib/game-rules";
 import { soundManager } from "@/lib/sound";
 import {
@@ -592,6 +593,17 @@ export default function LobbyClient({ user, friends = [] }) {
               </span>
             )}
           </div>
+
+          {/* Floating Live Voice + Text Chat for Waiting Room */}
+          <LiveCommsPanel
+            channelType="room"
+            channelId={activeRoom.roomCode}
+            currentUser={user}
+            players={activeRoom.players}
+            socketRef={socketRef}
+            socketConnected={connected}
+            variant="floating"
+          />
         </div>
       ) : (
         <>

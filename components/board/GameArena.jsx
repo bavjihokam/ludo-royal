@@ -10,18 +10,19 @@ import {
   Flag,
   Maximize2,
   MessageCircle,
+  Mic,
+  MicOff,
   Minimize2,
-  Send,
   Trophy,
   Volume2,
   VolumeX,
   Wifi,
   WifiOff,
-  X,
 } from "lucide-react";
 import LudoBoard from "./LudoBoard";
 import RoyalDice from "@/components/dice/RoyalDice";
 import AvatarBadge from "@/components/common/AvatarBadge";
+import LiveCommsPanel from "@/components/comms/LiveCommsPanel";
 import { COLOR_THEMES } from "@/lib/game-rules";
 import { soundManager } from "@/lib/sound";
 import {
@@ -33,12 +34,9 @@ import {
 import {
   fetchLiveMatchStateAction,
   forfeitMatchServerAction,
-  sendMatchChatAction,
 } from "@/actions/online-fallback";
 
-const QUICK_EMOJIS = ["👑 Nice!", "🎲 Roll 6!", "🔥 Boom!", "😂 Oops!", "👏 GG!", "⚡ Hurry!"];
-
-function CornerPlayerPill({ player, color, isTurn, align = "left" }) {
+function CornerPlayerPill({ player, color, isTurn, isSpeaking = false, align = "left" }) {
   const theme = COLOR_THEMES[color] || COLOR_THEMES.red;
   if (!player) {
     return (
@@ -57,9 +55,11 @@ function CornerPlayerPill({ player, color, isTurn, align = "left" }) {
       className={`rounded-xl px-2.5 py-1.5 border transition flex items-center gap-2 min-w-0 ${
         align === "right" ? "flex-row-reverse text-right" : ""
       } ${
-        isTurn
-          ? "bg-royal-800 border-gold-400 shadow-gold"
-          : "bg-royal-900/85 border-white/10"
+        isSpeaking
+          ? "bg-emerald-950/90 border-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.45)]"
+          : isTurn
+            ? "bg-royal-800 border-gold-400 shadow-gold"
+            : "bg-royal-900/85 border-white/10"
       }`}
     >
       <AvatarBadge avatar={player.avatar} size="xs" online={player.isConnected !== false} />
@@ -72,6 +72,7 @@ function CornerPlayerPill({ player, color, isTurn, align = "left" }) {
           />
           <span className="truncate">{player.username}</span>
           {player.isBot && <Bot className="w-3 h-3 text-cyan-300 shrink-0" />}
+          {isSpeaking && <Mic className="w-3 h-3 text-emerald-400 animate-pulse shrink-0" />}
         </p>
         <p className="text-[11px] text-slate-300 font-semibold">
           🏠 {player.finishedCount}/4 • ⚔️ {player.captures}
@@ -94,15 +95,23 @@ export default function GameArena({ initialMatch, currentUser }) {
   const [secondsLeft, setSecondsLeft] = useState(30);
   const [soundOn, setSoundOn] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [messages, setMessages] = useState([]);
+  const [commsOpen, setCommsOpen] = useState(false);
+  const [commsTab, setCommsTab] = useState("chat");
+  const [commsStatus, setCommsStatus] = useState({
+    voiceJoined: false,
+    voiceConnecting: false,
+    micMuted: false,
+    voicePeerCount: 0,
+    unreadCount: 0,
+    speakingIds: {},
+  });
   const [reportOpen, setReportOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState("");
   const [reportReason, setReportReason] = useState("");
   const [reportStatus, setReportStatus] = useState("");
 
   const socketRef = useRef(null);
+  const commsControlsRef = useRef(null);
   const botBusyRef = useRef(false);
 
   useEffect(() => {
@@ -156,10 +165,6 @@ export default function GameArena({ initialMatch, currentUser }) {
       }
     });
 
-    socket.on("match:chat_message", (msg) => {
-      setMessages((prev) => [...prev.slice(-39), msg]);
-    });
-
     return () => {
       clearTimeout(fallbackTimer);
       socket.disconnect();
@@ -174,7 +179,6 @@ export default function GameArena({ initialMatch, currentUser }) {
       const res = await fetchLiveMatchStateAction(matchId);
       if (res?.ok && res.state) {
         setGameState((prev) => (res.state.moveSeq >= (prev?.moveSeq || 0) ? res.state : prev));
-        if (res.chatMessages?.length) setMessages(res.chatMessages);
       }
     }, 1500);
     return () => clearInterval(id);
@@ -328,21 +332,6 @@ export default function GameArena({ initialMatch, currentUser }) {
     }
   }
 
-  async function handleSendChat(text) {
-    const clean = (text || chatInput).trim();
-    if (!clean) return;
-    if (socketConnected && socketRef.current) {
-      socketRef.current.emit("match:chat", { matchId, message: clean });
-      setChatInput("");
-      return;
-    }
-    const res = await sendMatchChatAction(matchId, clean);
-    if (res?.ok && res.msg) {
-      setMessages((prev) => [...prev.slice(-39), res.msg]);
-      setChatInput("");
-    }
-  }
-
   async function handleForfeit() {
     if (!window.confirm("Forfeit and leave this match?")) return;
     if (isRealtimeMode && socketConnected && socketRef.current) {
@@ -431,7 +420,7 @@ export default function GameArena({ initialMatch, currentUser }) {
           <button
             type="button"
             onClick={toggleSound}
-            className="w-9 h-9 rounded-xl bg-royal-800 border border-white/10 flex items-center justify-center text-slate-200 active:scale-95"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-royal-800 border border-white/10 flex items-center justify-center text-slate-200 active:scale-95"
             aria-label="Toggle Sound"
           >
             {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
@@ -439,29 +428,69 @@ export default function GameArena({ initialMatch, currentUser }) {
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="w-9 h-9 rounded-xl bg-royal-800 border border-white/10 flex items-center justify-center text-slate-200 active:scale-95"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-royal-800 border border-white/10 flex items-center justify-center text-slate-200 active:scale-95"
             aria-label="Toggle Fullscreen"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
           {isRealtimeMode && (
-            <button
-              type="button"
-              onClick={() => setChatOpen((o) => !o)}
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center active:scale-95 ${
-                chatOpen
-                  ? "bg-gold-500/20 border-gold-400 text-gold-300"
-                  : "bg-royal-800 border-white/10 text-slate-200"
-              }`}
-              aria-label="Match Chat"
-            >
-              <MessageCircle className="w-4 h-4" />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setCommsTab("voice");
+                  setCommsOpen((o) => (commsTab === "voice" ? !o : true));
+                }}
+                className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center active:scale-95 ${
+                  commsStatus.voiceJoined
+                    ? commsStatus.micMuted
+                      ? "bg-amber-500/20 border-amber-400 text-amber-300"
+                      : "bg-emerald-500/20 border-emerald-400 text-emerald-300"
+                    : commsOpen && commsTab === "voice"
+                      ? "bg-emerald-500/15 border-emerald-400/60 text-emerald-200"
+                      : "bg-royal-800 border-white/10 text-slate-200"
+                }`}
+                aria-label="Live Voice Chat"
+                title="Live Voice Chat"
+              >
+                {commsStatus.voiceJoined && commsStatus.micMuted ? (
+                  <MicOff className="w-4 h-4" />
+                ) : (
+                  <Mic className={`w-4 h-4 ${commsStatus.voiceJoined ? "animate-pulse" : ""}`} />
+                )}
+                {commsStatus.voicePeerCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-royal-950 text-[9px] font-black flex items-center justify-center">
+                    {commsStatus.voicePeerCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCommsTab("chat");
+                  setCommsOpen((o) => (commsTab === "chat" ? !o : true));
+                }}
+                className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center active:scale-95 ${
+                  commsOpen && commsTab === "chat"
+                    ? "bg-gold-500/20 border-gold-400 text-gold-300"
+                    : "bg-royal-800 border-white/10 text-slate-200"
+                }`}
+                aria-label="Match Chat"
+                title="Live Match Chat"
+              >
+                <MessageCircle className="w-4 h-4" />
+                {commsStatus.unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">
+                    {commsStatus.unreadCount}
+                  </span>
+                )}
+              </button>
+            </>
           )}
           <button
             type="button"
             onClick={() => setReportOpen(true)}
-            className="w-9 h-9 rounded-xl bg-royal-800 border border-white/10 flex items-center justify-center text-slate-300 hover:text-amber-300 active:scale-95"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-royal-800 border border-white/10 flex items-center justify-center text-slate-300 hover:text-amber-300 active:scale-95"
             title="Report Issue"
           >
             <Flag className="w-4 h-4" />
@@ -502,12 +531,14 @@ export default function GameArena({ initialMatch, currentUser }) {
               player={byColor.red}
               color="red"
               isTurn={activePlayer?.color === "red" && gameState.status === "active"}
+              isSpeaking={Boolean(byColor.red && commsStatus.speakingIds?.[String(byColor.red.userId)])}
               align="left"
             />
             <CornerPlayerPill
               player={byColor.green}
               color="green"
               isTurn={activePlayer?.color === "green" && gameState.status === "active"}
+              isSpeaking={Boolean(byColor.green && commsStatus.speakingIds?.[String(byColor.green.userId)])}
               align="right"
             />
           </div>
@@ -525,12 +556,14 @@ export default function GameArena({ initialMatch, currentUser }) {
               player={byColor.blue}
               color="blue"
               isTurn={activePlayer?.color === "blue" && gameState.status === "active"}
+              isSpeaking={Boolean(byColor.blue && commsStatus.speakingIds?.[String(byColor.blue.userId)])}
               align="left"
             />
             <CornerPlayerPill
               player={byColor.yellow}
               color="yellow"
               isTurn={activePlayer?.color === "yellow" && gameState.status === "active"}
+              isSpeaking={Boolean(byColor.yellow && commsStatus.speakingIds?.[String(byColor.yellow.userId)])}
               align="right"
             />
           </div>
@@ -620,6 +653,7 @@ export default function GameArena({ initialMatch, currentUser }) {
                 player={p}
                 color={p.color}
                 isTurn={idx === gameState.turnIndex && gameState.status === "active"}
+                isSpeaking={Boolean(commsStatus.speakingIds?.[String(p.userId)])}
               />
             ))}
           </div>
@@ -637,68 +671,23 @@ export default function GameArena({ initialMatch, currentUser }) {
         </div>
       </main>
 
-      {/* Floating Bottom-Sheet Quick Chat (Online / Private Matches) */}
-      {isRealtimeMode && chatOpen && (
-        <div className="fixed inset-x-0 bottom-0 z-40 p-3 bg-royal-900/98 backdrop-blur border-t-2 border-gold-400/40 shadow-royal space-y-3 max-w-xl mx-auto rounded-t-3xl">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-black text-gold-300">Match Chat</span>
-            <button
-              type="button"
-              onClick={() => setChatOpen(false)}
-              className="p-1.5 rounded-lg bg-royal-800 text-slate-300"
-              aria-label="Close chat"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_EMOJIS.map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => handleSendChat(q)}
-                className="text-xs px-3 py-1.5 rounded-full bg-royal-800 hover:bg-royal-700 border border-white/10 font-bold active:scale-95"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-          <div className="max-h-40 overflow-y-auto space-y-1.5 text-sm bg-royal-950/70 rounded-xl p-3">
-            {messages.length === 0 ? (
-              <p className="text-slate-500 text-center py-3 text-xs">Send a royal cheer!</p>
-            ) : (
-              messages.map((m) => (
-                <div key={m.id} className="leading-snug">
-                  <span className="font-bold text-gold-300">{m.username}: </span>
-                  <span className="text-slate-100">{m.message}</span>
-                </div>
-              ))
-            )}
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSendChat();
-            }}
-            className="flex gap-2"
-          >
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Type message..."
-              maxLength={120}
-              className="flex-1 bg-royal-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold-400"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2.5 rounded-xl bg-gold-500 text-royal-950 font-black"
-              aria-label="Send chat"
-            >
-              <Send className="w-5 h-5" />
-            </button>
-          </form>
-        </div>
+      {/* Live Voice Chat + Live Text Chat & Quick Emojis (Online / Private Matches) */}
+      {isRealtimeMode && (
+        <LiveCommsPanel
+          channelType="match"
+          channelId={matchId}
+          currentUser={currentUser}
+          players={gameState.players}
+          socketRef={socketRef}
+          socketConnected={socketConnected}
+          variant="controlled"
+          open={commsOpen}
+          onOpenChange={setCommsOpen}
+          activeTab={commsTab}
+          onTabChange={setCommsTab}
+          onStatusChange={setCommsStatus}
+          controlsRef={commsControlsRef}
+        />
       )}
 
       {/* Victory Podium Modal */}
