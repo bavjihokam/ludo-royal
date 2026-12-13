@@ -160,6 +160,15 @@ export default function GameArena({ initialMatch, currentUser }) {
   useEffect(() => {
     if (!isRealtimeMode) return;
 
+    // On Vercel serverless deployments, skip the 2.2s Socket.IO handshake timeout and start Cloud Sync instantly!
+    const isVercelHost =
+      typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app");
+    if (isVercelHost) {
+      setSocketConnected(false);
+      setCloudPolling(true);
+      return;
+    }
+
     const socket = io({
       path: "/socket.io",
       withCredentials: true,
@@ -219,28 +228,37 @@ export default function GameArena({ initialMatch, currentUser }) {
     };
   }, [isRealtimeMode, matchId, spawnFloatingReaction]);
 
-  // Serverless Cloud Polling Fallback for Online/Private matches on Vercel
+  // Serverless Cloud Polling Fallback for Online/Private matches on Vercel (Fast 850ms with in-flight guard)
   useEffect(() => {
     if (!isRealtimeMode || socketConnected || !cloudPolling) return;
-    const id = setInterval(async () => {
-      const res = await fetchLiveMatchStateAction(matchId);
-      if (res?.ok && res.state) {
-        setGameState((prev) => (res.state.moveSeq >= (prev?.moveSeq || 0) ? res.state : prev));
-        if (Array.isArray(res.recentReactions)) {
-          const cutoff = Date.now() - 8000;
-          for (const r of res.recentReactions) {
-            if (r.timestamp >= cutoff) spawnFloatingReaction(r);
+    let inFlight = false;
+    const poll = async () => {
+      if (inFlight || (typeof document !== "undefined" && document.hidden)) return;
+      inFlight = true;
+      try {
+        const res = await fetchLiveMatchStateAction(matchId);
+        if (res?.ok && res.state) {
+          setGameState((prev) => (res.state.moveSeq >= (prev?.moveSeq || 0) ? res.state : prev));
+          if (Array.isArray(res.recentReactions)) {
+            const cutoff = Date.now() - 8000;
+            for (const r of res.recentReactions) {
+              if (r.timestamp >= cutoff) spawnFloatingReaction(r);
+            }
+          }
+          if (res.rematchMatchId) {
+            setRematchOffer((prev) =>
+              prev?.newMatchId === res.rematchMatchId
+                ? prev
+                : { newMatchId: res.rematchMatchId, requestedBy: "Opponent" }
+            );
           }
         }
-        if (res.rematchMatchId) {
-          setRematchOffer((prev) =>
-            prev?.newMatchId === res.rematchMatchId
-              ? prev
-              : { newMatchId: res.rematchMatchId, requestedBy: "Opponent" }
-          );
-        }
+      } finally {
+        inFlight = false;
       }
-    }, 1500);
+    };
+    poll();
+    const id = setInterval(poll, 850);
     return () => clearInterval(id);
   }, [isRealtimeMode, socketConnected, cloudPolling, matchId, spawnFloatingReaction]);
 
@@ -267,7 +285,7 @@ export default function GameArena({ initialMatch, currentUser }) {
     if (botBusyRef.current) return;
 
     botBusyRef.current = true;
-    const delay = gameState.phase === "ROLL" ? 750 : 700;
+    const delay = gameState.phase === "ROLL" ? 300 : 260;
     const timer = setTimeout(async () => {
       try {
         if (gameState.phase === "ROLL") setRolling(true);
@@ -315,16 +333,14 @@ export default function GameArena({ initialMatch, currentUser }) {
         }
       });
     } else {
-      setTimeout(async () => {
-        const res = await rollDiceServerAction(matchId);
-        setRolling(false);
-        setBusy(false);
-        if (res?.ok && res.state) {
-          setGameState(res.state);
-        } else if (res?.error) {
-          setErrorMsg(res.error);
-        }
-      }, 360);
+      const res = await rollDiceServerAction(matchId);
+      setRolling(false);
+      setBusy(false);
+      if (res?.ok && res.state) {
+        setGameState(res.state);
+      } else if (res?.error) {
+        setErrorMsg(res.error);
+      }
     }
   }, [canRoll, isRealtimeMode, socketConnected, matchId]);
 

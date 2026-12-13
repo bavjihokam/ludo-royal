@@ -4,7 +4,7 @@
 // Automatically used when deployed on Serverless hosts (like Vercel) where custom Socket.IO server.js isn't running.
 import crypto from "crypto";
 import { getDb } from "@/lib/mongodb";
-import { requireUser } from "@/lib/auth";
+import { requireSessionFast, requireUser } from "@/lib/auth";
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { canWatchMatch } from "@/lib/admin-rbac";
 import { getSeatColors } from "@/lib/game-rules";
@@ -166,11 +166,14 @@ export async function joinRoomAction(roomCodeRaw) {
 
 export async function syncRoomAction(roomCodeRaw) {
   try {
-    await requireUser();
+    await requireSessionFast();
     const db = await getDb();
     const doc = await db
       .collection("rooms")
-      .findOne({ roomCode: String(roomCodeRaw || "").trim().toUpperCase() });
+      .findOne(
+        { roomCode: String(roomCodeRaw || "").trim().toUpperCase() },
+        { projection: { chatMessages: 0 } }
+      );
     if (!doc) return { ok: false, error: "Room closed." };
     return { ok: true, room: sanitizeRoomDoc(doc) };
   } catch (err) {
@@ -414,9 +417,12 @@ export async function inviteFriendToRoomAction(roomCodeRaw, friendUserId) {
 
 export async function fetchLiveMatchStateAction(matchId) {
   try {
-    const user = await requireUser();
+    const user = await requireSessionFast();
     const db = await getDb();
-    const doc = await db.collection("matches").findOne({ matchId: String(matchId) });
+    const doc = await db.collection("matches").findOne(
+      { matchId: String(matchId) },
+      { projection: { gameState: 1, players: 1, ownerUserId: 1, recentReactions: 1, rematchMatchId: 1 } }
+    );
     if (!doc || !doc.gameState) return { ok: false, error: "Match not found." };
     const isPart =
       doc.players.some((p) => String(p.userId) === user.id) || doc.ownerUserId === user.id;
@@ -424,7 +430,6 @@ export async function fetchLiveMatchStateAction(matchId) {
     return {
       ok: true,
       state: doc.gameState,
-      chatMessages: doc.chatMessages || [],
       recentReactions: doc.recentReactions || [],
       rematchMatchId: doc.rematchMatchId || null,
     };

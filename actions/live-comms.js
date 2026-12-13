@@ -4,7 +4,7 @@
 // Provides full serverless support (e.g. Vercel) alongside Socket.IO real-time transport.
 import crypto from "crypto";
 import { getDb } from "@/lib/mongodb";
-import { requireUser } from "@/lib/auth";
+import { requireSessionFast, requireUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sanitizeText } from "@/lib/validation";
 
@@ -78,7 +78,7 @@ export async function sendChannelChatAction({ channelType, channelId, message })
 
 export async function fetchChannelChatAction({ channelType, channelId }) {
   try {
-    const user = await requireUser();
+    const user = await requireSessionFast();
     const channel = normalizeChannel(channelType, channelId);
     if (!channel) return { ok: false, error: "Invalid chat channel." };
 
@@ -153,7 +153,7 @@ export async function setVoicePresenceAction({ channelType, channelId, active, m
 
 export async function sendRtcSignalAction({ channelType, channelId, toUserId, kind, payload }) {
   try {
-    const user = await requireUser();
+    const user = await requireSessionFast();
     const channel = normalizeChannel(channelType, channelId);
     if (!channel) return { ok: false, error: "Invalid voice channel." };
 
@@ -196,7 +196,7 @@ export async function sendRtcSignalAction({ channelType, channelId, toUserId, ki
 
 export async function pollRtcSignalsAction({ channelType, channelId, active = false, muted = false }) {
   try {
-    const user = await requireUser();
+    const user = await requireSessionFast();
     const channel = normalizeChannel(channelType, channelId);
     if (!channel) return { ok: false, error: "Invalid voice channel." };
 

@@ -777,7 +777,7 @@ export default function LiveCommsPanel({
     let busy = false;
 
     const tick = async () => {
-      if (busy) return;
+      if (busy || (typeof document !== "undefined" && document.hidden && !voiceJoinedRef.current)) return;
       busy = true;
       try {
         const res = await pollRtcSignalsAction({

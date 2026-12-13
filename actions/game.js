@@ -2,8 +2,9 @@
 
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getDb } from "@/lib/mongodb";
-import { getCurrentUser, requireUser } from "@/lib/auth";
+import { getCurrentUser, requireSessionFast, requireUser } from "@/lib/auth";
 import { getSeatColors } from "@/lib/game-rules";
 import {
   applyTokenMove,
@@ -177,12 +178,15 @@ export async function createLocalMatchAction({ playerNames = ["Player 1", "Playe
 
 export async function rollDiceServerAction(matchId) {
   try {
-    const user = await requireUser();
+    const user = await requireSessionFast();
     const rl = checkRateLimit(`sa_roll:${user.id}`, 45, 30_000);
     if (!rl.ok) return { ok: false, error: "Slow down! Rate limit hit." };
 
     const db = await getDb();
-    const doc = await db.collection("matches").findOne({ matchId });
+    const doc = await db.collection("matches").findOne(
+      { matchId },
+      { projection: { gameState: 1, players: 1, mode: 1, ownerUserId: 1, isTestRoom: 1 } }
+    );
     if (!doc || !doc.gameState) return { ok: false, error: "Match not found." };
 
     const isLocal = doc.mode === "local" && (doc.ownerUserId === user.id || doc.players[0]?.userId === user.id);
@@ -198,31 +202,37 @@ export async function rollDiceServerAction(matchId) {
       { $set: { gameState: res.state, turnCount: res.state.turnNumber, updatedAt: new Date() } }
     );
     if (activeBefore) {
-      await Promise.all([
-        recordDiceAudit({
-          matchId,
-          seq: res.state.moveSeq,
-          userId: activeBefore.userId,
-          playerId: activeBefore.playerId,
-          username: activeBefore.username,
-          color: activeBefore.color,
-          diceValue: res.diceValue,
-          rngSource: res.rngSource || "crypto.randomInt",
-          isTestRoom: Boolean(doc.isTestRoom),
-          setByAdminId: res.setByAdminId,
-          setByAdminUsername: res.setByAdminUsername,
-        }),
-        recordGameEvent({
-          matchId,
-          seq: res.state.moveSeq,
-          type: res.state.lastEvent?.type || "DICE_ROLLED",
-          actorId: activeBefore.userId,
-          actorName: activeBefore.username,
-          color: activeBefore.color,
-          payload: { diceValue: res.diceValue, rngSource: res.rngSource, message: res.state.lastEvent?.message },
-          snapshot: res.state,
-        }),
-      ]);
+      after(async () => {
+        try {
+          await Promise.all([
+            recordDiceAudit({
+              matchId,
+              seq: res.state.moveSeq,
+              userId: activeBefore.userId,
+              playerId: activeBefore.playerId,
+              username: activeBefore.username,
+              color: activeBefore.color,
+              diceValue: res.diceValue,
+              rngSource: res.rngSource || "crypto.randomInt",
+              isTestRoom: Boolean(doc.isTestRoom),
+              setByAdminId: res.setByAdminId,
+              setByAdminUsername: res.setByAdminUsername,
+            }),
+            recordGameEvent({
+              matchId,
+              seq: res.state.moveSeq,
+              type: res.state.lastEvent?.type || "DICE_ROLLED",
+              actorId: activeBefore.userId,
+              actorName: activeBefore.username,
+              color: activeBefore.color,
+              payload: { diceValue: res.diceValue, rngSource: res.rngSource, message: res.state.lastEvent?.message },
+              snapshot: res.state,
+            }),
+          ]);
+        } catch {
+          // Non-blocking audit log
+        }
+      });
     }
     return { ok: true, state: res.state, diceValue: res.diceValue, autoPassed: res.autoPassed };
   } catch (err) {
@@ -232,9 +242,12 @@ export async function rollDiceServerAction(matchId) {
 
 export async function moveTokenServerAction(matchId, tokenIndex) {
   try {
-    const user = await requireUser();
+    const user = await requireSessionFast();
     const db = await getDb();
-    const doc = await db.collection("matches").findOne({ matchId });
+    const doc = await db.collection("matches").findOne(
+      { matchId },
+      { projection: { gameState: 1, players: 1, mode: 1, ownerUserId: 1, isTestRoom: 1, roomCode: 1 } }
+    );
     if (!doc || !doc.gameState) return { ok: false, error: "Match not found." };
 
     const isLocal = doc.mode === "local" && (doc.ownerUserId === user.id || doc.players[0]?.userId === user.id);
@@ -260,15 +273,21 @@ export async function moveTokenServerAction(matchId, tokenIndex) {
     );
 
     if (activeBefore) {
-      await recordGameEvent({
-        matchId,
-        seq: res.state.moveSeq,
-        type: res.state.lastEvent?.type || "TOKEN_MOVED",
-        actorId: activeBefore.userId,
-        actorName: activeBefore.username,
-        color: activeBefore.color,
-        payload: { tokenIndex, captured: res.captured || [], reachedHome: res.reachedHome, message: res.state.lastEvent?.message },
-        snapshot: res.state,
+      after(async () => {
+        try {
+          await recordGameEvent({
+            matchId,
+            seq: res.state.moveSeq,
+            type: res.state.lastEvent?.type || "TOKEN_MOVED",
+            actorId: activeBefore.userId,
+            actorName: activeBefore.username,
+            color: activeBefore.color,
+            payload: { tokenIndex, captured: res.captured || [], reachedHome: res.reachedHome, message: res.state.lastEvent?.message },
+            snapshot: res.state,
+          });
+        } catch {
+          // Non-blocking audit log
+        }
       });
     }
 
@@ -287,9 +306,12 @@ export async function moveTokenServerAction(matchId, tokenIndex) {
 
 export async function runBotStepServerAction(matchId) {
   try {
-    const user = await requireUser();
+    const user = await requireSessionFast();
     const db = await getDb();
-    const doc = await db.collection("matches").findOne({ matchId });
+    const doc = await db.collection("matches").findOne(
+      { matchId },
+      { projection: { gameState: 1, players: 1, roomCode: 1 } }
+    );
     if (!doc || !doc.gameState || doc.gameState.status !== "active") {
       return { ok: false, error: "Match not active." };
     }

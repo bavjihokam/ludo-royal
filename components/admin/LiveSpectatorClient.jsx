@@ -76,6 +76,13 @@ export default function LiveSpectatorClient({
   const [gotiPos, setGotiPos] = useState(0);
 
   useEffect(() => {
+    const isVercelHost =
+      typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app");
+    if (isVercelHost) {
+      setConnected(false);
+      return;
+    }
+
     const socket = io({
       path: "/socket.io",
       withCredentials: true,

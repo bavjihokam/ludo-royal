@@ -58,6 +58,26 @@ export default function LobbyClient({ user, friends = [] }) {
   const [cloudSync, setCloudSync] = useState(false);
 
   useEffect(() => {
+    const isVercelHost =
+      typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app");
+
+    if (isVercelHost) {
+      setConnected(false);
+      setCloudSync(true);
+      listPublicRoomsAction().then((list) => {
+        if (list?.ok) setPublicRooms(list.rooms || []);
+      });
+      if (joinCodeParam) {
+        joinRoomAction(joinCodeParam).then((jr) => {
+          if (jr?.ok && jr.room) {
+            setActiveRoom(jr.room);
+            setTab("private");
+          }
+        });
+      }
+      return;
+    }
+
     const socket = io({
       path: "/socket.io",
       withCredentials: true,
