@@ -1,0 +1,54 @@
+import { redirect } from "next/navigation";
+import { ShoppingBag } from "lucide-react";
+import { getCurrentUser } from "@/lib/auth";
+import { getDb } from "@/lib/mongodb";
+import { ensureDefaultPlatformData } from "@/lib/seed-defaults";
+import StoreClient from "@/components/store/StoreClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function StorePage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  await ensureDefaultPlatformData();
+  const db = await getDb();
+
+  const [productDocs, inventoryDocs] = await Promise.all([
+    db.collection("store_products").find({ active: true }).sort({ featured: -1, priceInr: 1 }).toArray(),
+    db.collection("user_inventory").find({ userId: user.id, revoked: { $ne: true } }).toArray(),
+  ]);
+
+  const products = productDocs.map((p) => ({
+    productId: p.productId,
+    name: p.name,
+    category: p.category,
+    description: p.description,
+    priceInr: p.priceInr,
+    previewData: p.previewData || {},
+    featured: Boolean(p.featured),
+  }));
+
+  const inventory = inventoryDocs.map((i) => ({
+    productId: i.productId,
+    productName: i.productName,
+    category: i.category,
+    equipped: Boolean(i.equipped),
+    previewData: i.previewData || {},
+  }));
+
+  return (
+    <main className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+      <div>
+        <h1 className="text-2xl font-black text-white flex items-center gap-2">
+          <ShoppingBag className="w-6 h-6 text-purple-400" />
+          Royal Cosmetic Store
+        </h1>
+        <p className="text-xs text-slate-400">
+          Unlock token skins, dice skins, board themes, profile frames & VIP Pass via verified UPI
+        </p>
+      </div>
+      <StoreClient products={products} inventory={inventory} user={user} />
+    </main>
+  );
+}

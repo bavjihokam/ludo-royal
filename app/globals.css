@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #070b1a;
+    color: #f8fafc;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+.royal-bg {
+  background-color: #070b1a;
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(42, 61, 130, 0.48) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 15%, rgba(240, 174, 44, 0.16) 0%, transparent 45%),
+    radial-gradient(ellipse at 50% 100%, rgba(21, 31, 71, 0.7) 0%, transparent 60%);
+}
+
+/* Mobile-first full-screen Ludo Board sizing (Portrait & Landscape safe) */
+.ludo-board-shell {
+  width: 100%;
+  max-width: min(100%, calc(100dvh - 15rem), 560px);
+  aspect-ratio: 1 / 1;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .ludo-board-shell {
+    width: calc(100dvh - 4rem);
+    max-width: calc(100dvh - 4rem);
+  }
+}

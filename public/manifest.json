@@ -1,0 +1,32 @@
+{
+  "name": "Ludo Royal — Multiplayer Board Game",
+  "short_name": "Ludo Royal",
+  "description": "Real-time multiplayer Ludo game with online matchmaking, private rooms, smart AI, leaderboards, and friends.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070B1A",
+  "theme_color": "#0D1430",
+  "categories": ["games", "entertainment", "board"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

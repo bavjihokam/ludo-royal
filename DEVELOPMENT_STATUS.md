@@ -1,0 +1,61 @@
+# LUDO ROYAL — Development Status
+
+**Project Path:** `/data/user/0/ai.antigem/files/home/projects/ludo-royal`  
+**Stack:** Next.js 16.5.0 (App Router, JavaScript ONLY), React 19.3.1, Tailwind CSS 3.4.19, MongoDB Native Driver (`mongodb@6.22.0`), Socket.IO (`4.8.4`), `bcryptjs`.  
+**TypeScript:** Strictly zero `.ts`/`.tsx` files.
+
+---
+
+## Core Platform (Phases 1–9) — Complete
+
+- [x] **Phase 1–2:** Next.js App Router (`--webpack`), mobile-first Royal UI, 15×15 SVG Ludo Board, animated Royal Dice, smooth token movement, and server-authoritative Ludo Engine (`lib/game-rules.js`, `lib/game-engine.js`).
+- [x] **Phase 3–5:** Player Authentication (`lib/auth.js`, `actions/auth.js`), MongoDB singleton (`lib/mongodb.js`), real-time Socket.IO Multiplayer (`server.js`, `server/socket.js`), Private Rooms, Matchmaking, Quick Match, and Friend Invites.
+- [x] **Phase 6–7:** Easy/Medium/Hard AI (`lib/ai-player.js`), Local Pass & Play, Global/Weekly/Monthly Leaderboards, Profile, Game History, and Friends System.
+- [x] **Phase 8–9:** PWA (`manifest.json`, `sw.js`, PNG icons), synthesized WAV audio & music toggle, Android optimizations, rate limiting, and security hardening.
+
+---
+
+## Advanced Modules (Modules 1–16) — Complete & Verified
+
+- [x] **Module 1 — Two Isolated Wallets:**
+  - **Game Wallet (`/wallet`, `lib/wallet-service.js`):** Free demo coins only (`DEMO_COINS`), non-transferable, no cash withdrawal, no P2P transfer, complete `wallet_transactions` ledger. Never funded by UPI.
+  - **Payment Wallet (`/payments`, `lib/payment-gateway.js`):** UPI digital cosmetic orders, payment status, refunds, and VIP subscription management.
+- [x] **Module 2 — Daily Rewards (`/rewards`, `lib/rewards-service.js`, `actions/wallet.js`):**
+  - 7-day escalating streak calendar, Welcome Bonus, Achievements, Referral Bonus, celebration UI, history, and strict server-side duplicate-claim prevention via unique `(userId, claimKey)` index. Admin-configurable at `/admin/rewards`.
+- [x] **Module 3 — UPI Payment Gateway & Verified Webhook (`lib/payment-gateway.js`, `app/api/payments/webhook/route.js`):**
+  - Pluggable gateway abstraction (`razorpay`, `cashfree`, `upi_sandbox`), server-side order ID generation (`LRORD-...`), dynamic UPI URI & SVG QR code (`lib/qr-svg.js`), HMAC-SHA256 webhook signature verification, idempotent duplicate webhook guard (`payment_webhooks.eventId`), and full refund processing.
+- [x] **Module 4 — Premium Cosmetic Store (`/store`, `actions/store.js`):**
+  - Token skins, dice skins, board themes, avatars, profile frames, special animations, and 30-day VIP Pass. Ownership tracking (`user_inventory`), Equip/Unequip, and zero gameplay/RNG advantage.
+- [x] **Module 5 & 11 & 13 — Separate Super Admin Portal & RBAC (`/admin/*`, `lib/admin-auth.js`, `lib/admin-token.js`, `lib/admin-rbac.js`):**
+  - Isolated Admin session cookie (`ludo_royal_admin_session`, 8h expiry), 5 strict roles (`SUPER_ADMIN`, `GAME_ADMIN`, `SUPPORT_ADMIN`, `PAYMENT_ADMIN`, `TEST_ADMIN`), server-side permission validation on every page/action/socket, and immutable `admin_audit_logs`.
+- [x] **Module 6 & 7 — Live Game Spectator & Match Moderation (`/admin/matches/live`, `/admin/matches/[matchId]`, `/admin/matches/[matchId]/replay`):**
+  - Real-time read-only Socket.IO spectator stream (`admin:watch_match`), live Ludo board, players & connection dots, verifiable dice audit history, move timeline, raw state inspector, interactive Match Replay player, and audit-logged Pause / Resume / Cancel / Disconnect / Flag controls.
+- [x] **Module 8 & 9 — Fair Public RNG + Custom Test Mode & Dice Control (`/admin/test-rooms`, `/admin/dice-testing`, `lib/game-audit.js`):**
+  - Public matches strictly use `crypto.randomInt(1, 7)` with SHA-256 `dice_audit_logs` and reject any override at engine & server level.
+  - Designated `TEST MODE` rooms display a visible banner to all participants, exclude rankings/rewards, require explicit confirmation for 1–6 test dice, and support reset & QA stepping.
+- [x] **Module 10, 12, 14, 15 — User Management, Broadcast Notifications, All 20+ MongoDB Collections & All 17 Admin Routes:**
+  - All 17 required `/admin/*` pages implemented and verified.
+
+---
+
+## Verification Log (15/15 Acceptance Tests Passed)
+
+- **Zero TypeScript Check:** `0` `.ts`/`.tsx` files.
+- **Production Build (`pnpm build`):** Compiled all 33 routes cleanly (`next build --webpack`).
+- **Engine Unit Tests (`pnpm test:engine`):** Passed.
+- **15-Point Acceptance Suite (`pnpm test:acceptance`):**
+  1. Two separate player devices play together live over Socket.IO — **PASS**
+  2. Admin sees all authorized live matches with WATCH LIVE — **PASS**
+  3. Admin opens live match in real-time spectator mode — **PASS**
+  4. Spectator mode strictly read-only (cannot roll/move) — **PASS**
+  5. Verifiable SHA-256 dice audit history visible — **PASS**
+  6. Public match dice strictly uses `crypto.randomInt` (cannot be manipulated) — **PASS**
+  7. Test Admin controls deterministic 1–6 dice in designated `TEST MODE` room — **PASS**
+  8. `TEST MODE` visible to all participants & excluded from rankings/rewards — **PASS**
+  9. Daily rewards credit free demo coins accurately — **PASS**
+  10. Duplicate daily reward claims blocked server-side — **PASS**
+  11. UPI orders verified strictly server-side via HMAC-SHA256 webhook — **PASS**
+  12. Payment Wallet and Game Wallet are 100% isolated — **PASS**
+  13. Cosmetic purchase unlocks inventory & refund revokes cleanly — **PASS**
+  14. Server-side RBAC enforced across routes and Socket.IO — **PASS**
+  15. Immutable audit logs & all 17 Admin routes return HTTP 200 — **PASS**
