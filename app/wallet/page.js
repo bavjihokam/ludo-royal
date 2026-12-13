@@ -20,20 +20,29 @@ export default async function GameWalletPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="text-[10px] uppercase tracking-widest font-black px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-            Wallet A • Isolated Gameplay Balance
+            Virtual In-Game Coins • No Cash Withdrawal
           </span>
           <h1 className="text-2xl font-black text-white mt-1 flex items-center gap-2">
             <Coins className="w-6 h-6 text-gold-400" />
-            Game Wallet (Free Demo Coins)
+            Royal Coin Wallet
           </h1>
         </div>
-        <Link
-          href="/rewards"
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-xs flex items-center gap-1.5 shadow-gold"
-        >
-          <Gift className="w-4 h-4" />
-          Claim Free Daily Coins
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/store?tab=coin_pack"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs flex items-center gap-1.5 shadow"
+          >
+            <Coins className="w-4 h-4" />
+            Buy Coin Packs (UPI)
+          </Link>
+          <Link
+            href="/rewards"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-xs flex items-center gap-1.5 shadow-gold"
+          >
+            <Gift className="w-4 h-4" />
+            Free Daily Coins
+          </Link>
+        </div>
       </div>
 
       {/* Balance Card */}
@@ -67,19 +76,18 @@ export default async function GameWalletPage() {
       <div className="rounded-2xl bg-blue-500/10 border border-blue-400/30 p-4 flex items-start gap-3 text-xs text-blue-100">
         <ShieldAlert className="w-5 h-5 text-blue-300 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <p className="font-extrabold text-white">Strict Game Wallet Isolation Policy</p>
+          <p className="font-extrabold text-white">Virtual Royal Coins Policy (Entertainment Only)</p>
           <p>
-            Game Wallet holds <strong>free demo coins only</strong> earned via Welcome Bonus, Daily
-            Login Rewards, Achievements, Referrals, and Match Wins. Coins are{" "}
-            <strong>non-transferable</strong>, have <strong>no cash withdrawal</strong>, and{" "}
-            <strong>cannot be purchased via UPI</strong>. For cosmetic skins & VIP UPI purchases,
-            visit{" "}
+            Earn free coins via Daily Login Rewards, Royal Spin Wheel, Achievements & Match Wins,
+            or top up virtual <strong>Coin Packs via verified UPI</strong> in the{" "}
+            <Link href="/store?tab=coin_pack" className="text-gold-300 font-bold underline">
+              Royal Store
+            </Link>
+            . Coins can be spent on skins, dice, board themes, VIP Pass, and Knockout Tournaments —
+            they are <strong>non-transferable</strong> and have <strong>no cash withdrawal</strong>.
+            View UPI order receipts & refunds in{" "}
             <Link href="/payments" className="text-gold-300 font-bold underline">
               Payment Wallet
-            </Link>{" "}
-            or{" "}
-            <Link href="/store" className="text-gold-300 font-bold underline">
-              Premium Store
             </Link>
             .
           </p>

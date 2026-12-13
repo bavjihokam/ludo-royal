@@ -6,13 +6,17 @@ import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
 import {
   AlertTriangle,
+  Crosshair,
+  Dices,
   Eye,
   Film,
   Flag,
   Pause,
   Play,
+  RefreshCw,
   ShieldAlert,
   StopCircle,
+  Unlock,
   UserX,
   Wifi,
   WifiOff,
@@ -24,11 +28,26 @@ import { COLOR_THEMES } from "@/lib/game-rules";
 import {
   cancelMatchAdminAction,
   disconnectPlayerAdminAction,
+  enableAdminBoardControlAction,
   flagSuspiciousMatchAction,
   pauseMatchAdminAction,
   resumeMatchAdminAction,
+  setAdminActiveTurnAction,
+  setAdminTokenPositionAction,
+  setTestRoomDiceAdminAction,
 } from "@/actions/admin-controls";
 import { fetchSpectatorMatchAction } from "@/actions/online-fallback";
+
+const POSITION_PRESETS = [
+  { label: "Yard (-1)", pos: -1 },
+  { label: "Start (0)", pos: 0 },
+  { label: "Star (8)", pos: 8 },
+  { label: "Mid (21)", pos: 21 },
+  { label: "Far (34)", pos: 34 },
+  { label: "Near Home (47)", pos: 47 },
+  { label: "Home Col (51)", pos: 51 },
+  { label: "Finish (56)", pos: 56 },
+];
 
 export default function LiveSpectatorClient({
   matchId,
@@ -37,6 +56,8 @@ export default function LiveSpectatorClient({
   initialEvents = [],
   initialDiceLogs = [],
   canModerate = false,
+  canDiceControl = false,
+  isSuperAdmin = false,
 }) {
   const router = useRouter();
   const [gameState, setGameState] = useState(initialState);
@@ -47,6 +68,12 @@ export default function LiveSpectatorClient({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [showInspector, setShowInspector] = useState(false);
+
+  // Live Board Control states (Dice + Goti Position + Turn)
+  const [diceTargetUserId, setDiceTargetUserId] = useState("");
+  const [gotiUserId, setGotiUserId] = useState(initialState?.players?.[0]?.userId || "");
+  const [gotiTokenIdx, setGotiTokenIdx] = useState(0);
+  const [gotiPos, setGotiPos] = useState(0);
 
   useEffect(() => {
     const socket = io({
@@ -135,11 +162,75 @@ export default function LiveSpectatorClient({
     const res = await fn();
     setBusy(false);
     if (res.ok) {
+      if (res.state) setGameState(res.state);
       setFeedback(`Done: ${label}`);
       setReason("");
       router.refresh();
     } else {
       setFeedback(res.error || "Action failed.");
+    }
+  }
+
+  const isBoardControlUnlocked = Boolean(gameState?.isTestRoom && gameState?.testMode);
+  const selectedGotiPlayer =
+    (gameState?.players || []).find((p) => String(p.userId) === String(gotiUserId)) ||
+    gameState?.players?.[0] ||
+    null;
+
+  async function handleSetLiveDice(val) {
+    setBusy(true);
+    setFeedback("");
+    const res = await setTestRoomDiceAdminAction({
+      matchId,
+      targetUserId: diceTargetUserId || null,
+      diceValue: val,
+      confirmed: true,
+    });
+    setBusy(false);
+    if (res.ok) {
+      if (res.state) setGameState(res.state);
+      setFeedback(`Next dice queued as ${val}!`);
+      router.refresh();
+    } else {
+      setFeedback(res.error || "Could not queue dice.");
+    }
+  }
+
+  async function handleMoveGoti(overridePos) {
+    if (!selectedGotiPlayer) return;
+    const posToApply = overridePos !== undefined ? Number(overridePos) : Number(gotiPos);
+    setBusy(true);
+    setFeedback("");
+    const res = await setAdminTokenPositionAction({
+      matchId,
+      targetUserId: selectedGotiPlayer.userId,
+      tokenIndex: gotiTokenIdx,
+      newPos: posToApply,
+    });
+    setBusy(false);
+    if (res.ok) {
+      if (res.state) setGameState(res.state);
+      setGotiPos(posToApply);
+      setFeedback(
+        `Moved ${selectedGotiPlayer.username}'s Goti #${gotiTokenIdx + 1} → position ${posToApply}!`
+      );
+      router.refresh();
+    } else {
+      setFeedback(res.error || "Could not move token.");
+    }
+  }
+
+  async function handleSwitchTurn(targetUid, username) {
+    setBusy(true);
+    setFeedback("");
+    const res = await setAdminActiveTurnAction({ matchId, targetUserId: targetUid });
+    setBusy(false);
+    if (res.ok) {
+      if (res.state) setGameState(res.state);
+      setFeedback(`Active turn switched to ${username}!`);
+      router.refresh();
+    } else {
+      setFeedback(res.error || "Could not switch turn.");
     }
   }
 
@@ -277,6 +368,233 @@ export default function LiveSpectatorClient({
               })}
             </div>
           </section>
+
+          {/* FULL LIVE BOARD CONTROL PANEL (Dice + Goti Position + Turn) */}
+          {(canDiceControl || isSuperAdmin) && ["active", "paused"].includes(gameState?.status) && (
+            <section className="rounded-3xl bg-gradient-to-br from-purple-950/70 via-royal-900 to-royal-950 border-2 border-purple-400/45 p-4 space-y-4 shadow-royal">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs uppercase tracking-widest font-black text-purple-200 flex items-center gap-1.5">
+                  <Dices className="w-4 h-4 text-gold-400" />
+                  Live Board Control (Dice + Goti Position)
+                </h2>
+                <span
+                  className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                    isBoardControlUnlocked
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                      : "bg-amber-500/20 text-amber-300 border border-amber-400/40"
+                  }`}
+                >
+                  {isBoardControlUnlocked ? "Control Active (Visible Test Mode)" : "Locked on Public Match"}
+                </span>
+              </div>
+
+              {!isBoardControlUnlocked ? (
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-300">
+                    Public matches stay fair by default. To take full board control (set dice 1–6 &
+                    move any goti live), enable <strong>Visible Admin Control / Test Mode</strong> —
+                    all players will see the Test Mode banner and leaderboard points will be
+                    excluded.
+                  </p>
+                  {isSuperAdmin ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        runModAction(
+                          "Enable Visible Admin Board Control (switches match to non-competitive Test Mode)",
+                          () =>
+                            enableAdminBoardControlAction(
+                              matchId,
+                              reason || "Super Admin live board control"
+                            )
+                        )
+                      }
+                      className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-black text-xs flex items-center justify-center gap-2 active:scale-95 transition"
+                    >
+                      <Unlock className="w-4 h-4" />
+                      Enable Live Board Control (Visible Test Mode)
+                    </button>
+                  ) : (
+                    <p className="text-[11px] text-amber-300 font-bold">
+                      Only SUPER_ADMIN can unlock board control on a live match.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* 1. SET DICE RESULT (1-6) */}
+                  <div className="rounded-2xl bg-royal-950/80 border border-white/10 p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-black text-gold-300 flex items-center gap-1.5">
+                        <Dices className="w-3.5 h-3.5" />
+                        1. Set Next Dice Number (1–6)
+                      </p>
+                      {gameState?.queuedTestDice?.value && (
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-royal-950">
+                          Queued: {gameState.queuedTestDice.value}
+                        </span>
+                      )}
+                    </div>
+                    <select
+                      value={diceTargetUserId}
+                      onChange={(e) => setDiceTargetUserId(e.target.value)}
+                      className="w-full rounded-xl bg-royal-900 border border-white/15 px-3 py-2 text-xs text-white"
+                    >
+                      <option value="">Any Next Roll (Current Turn)</option>
+                      {(gameState?.players || []).map((p) => (
+                        <option key={p.userId} value={p.userId}>
+                          Only for {p.username} ({p.color.toUpperCase()})
+                        </option>
+                      ))}
+                    </select>
+                    <div className="grid grid-cols-6 gap-1.5">
+                      {[1, 2, 3, 4, 5, 6].map((num) => (
+                        <button
+                          key={num}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleSetLiveDice(num)}
+                          className={`py-2.5 rounded-xl font-black text-sm border active:scale-95 transition ${
+                            gameState?.queuedTestDice?.value === num
+                              ? "bg-gold-400 text-royal-950 border-gold-200 shadow-gold"
+                              : "bg-royal-800 hover:bg-royal-700 text-white border-white/15"
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 2. MOVE ANY GOTI (TOKEN) POSITION */}
+                  <div className="rounded-2xl bg-royal-950/80 border border-white/10 p-3.5 space-y-3">
+                    <p className="text-xs font-black text-cyan-300 flex items-center gap-1.5">
+                      <Crosshair className="w-3.5 h-3.5" />
+                      2. Change Any Goti (Token) Position Live
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <select
+                        value={selectedGotiPlayer?.userId || ""}
+                        onChange={(e) => {
+                          setGotiUserId(e.target.value);
+                          const pl = (gameState?.players || []).find(
+                            (p) => String(p.userId) === e.target.value
+                          );
+                          if (pl) setGotiPos(pl.tokens?.[gotiTokenIdx] ?? -1);
+                        }}
+                        className="w-full rounded-xl bg-royal-900 border border-white/15 px-3 py-2 text-xs text-white"
+                      >
+                        {(gameState?.players || []).map((p) => (
+                          <option key={p.userId} value={p.userId}>
+                            {p.username} ({p.color.toUpperCase()})
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className="grid grid-cols-4 gap-1">
+                        {[0, 1, 2, 3].map((idx) => {
+                          const cur = selectedGotiPlayer?.tokens?.[idx] ?? -1;
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                setGotiTokenIdx(idx);
+                                setGotiPos(cur);
+                              }}
+                              className={`py-1.5 px-1 rounded-xl text-[10px] font-black border transition ${
+                                gotiTokenIdx === idx
+                                  ? "bg-cyan-500 text-royal-950 border-cyan-300"
+                                  : "bg-royal-900 text-slate-300 border-white/10"
+                              }`}
+                            >
+                              #{idx + 1}
+                              <span className="block text-[9px] opacity-80">({cur})</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Quick Position Presets */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {POSITION_PRESETS.map((preset) => (
+                        <button
+                          key={preset.pos}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleMoveGoti(preset.pos)}
+                          className="px-2.5 py-1 rounded-lg bg-royal-800 hover:bg-royal-700 border border-white/10 text-[10px] font-bold text-slate-200 active:scale-95 transition"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Exact Step Slider (-1 Yard to 56 Home) */}
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[11px] font-bold text-slate-300">
+                        <span>Exact Step Position</span>
+                        <span className="text-cyan-300 font-mono">
+                          {gotiPos === -1
+                            ? "-1 (Base Yard)"
+                            : gotiPos === 56
+                              ? "56 (Finished Home)"
+                              : gotiPos >= 51
+                                ? `${gotiPos} (Home Column)`
+                                : `${gotiPos} (Main Track)`}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-1}
+                        max={56}
+                        value={gotiPos}
+                        onChange={(e) => setGotiPos(Number(e.target.value))}
+                        className="w-full accent-cyan-400"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleMoveGoti()}
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-600 text-royal-950 font-black text-xs active:scale-95 transition"
+                    >
+                      Move Goti #{gotiTokenIdx + 1} to Position {gotiPos}
+                    </button>
+                  </div>
+
+                  {/* 3. SWITCH ACTIVE TURN */}
+                  <div className="rounded-2xl bg-royal-950/80 border border-white/10 p-3.5 space-y-2">
+                    <p className="text-xs font-black text-emerald-300 flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      3. Switch Active Turn
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(gameState?.players || []).map((p, idx) => (
+                        <button
+                          key={p.userId}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleSwitchTurn(p.userId, p.username)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border active:scale-95 transition ${
+                            idx === gameState.turnIndex
+                              ? "bg-emerald-500 text-royal-950 border-emerald-300"
+                              : "bg-royal-800 text-slate-200 border-white/10 hover:bg-royal-700"
+                          }`}
+                        >
+                          {p.username} ({p.color})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Authorized Admin Moderation Control Panel */}
           {canModerate && (

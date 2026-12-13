@@ -350,6 +350,7 @@ export async function setTestRoomDiceAdminAction({ matchId, targetUserId = null,
       };
     }
 
+    let updatedState = null;
     if (global._ludoRoyalControl?.setTestRoomDice) {
       const res = await global._ludoRoyalControl.setTestRoomDice(matchId, {
         targetUserId,
@@ -357,6 +358,7 @@ export async function setTestRoomDiceAdminAction({ matchId, targetUserId = null,
         admin,
       });
       if (!res.ok) return res;
+      updatedState = res.state || null;
     } else {
       const queued = {
         targetUserId: targetUserId ? String(targetUserId) : null,
@@ -365,10 +367,21 @@ export async function setTestRoomDiceAdminAction({ matchId, targetUserId = null,
         adminUsername: admin.username,
         setAt: Date.now(),
       };
+      const nextState = {
+        ...matchDoc.gameState,
+        queuedTestDice: queued,
+        moveSeq: (matchDoc.gameState.moveSeq || 0) + 1,
+        lastEvent: {
+          ...(matchDoc.gameState.lastEvent || {}),
+          message: `[TEST MODE] Next dice queued as ${val} by ${admin.username}.`,
+          timestamp: Date.now(),
+        },
+      };
       await db.collection("matches").updateOne(
         { matchId, isTestRoom: true },
-        { $set: { "gameState.queuedTestDice": queued, updatedAt: new Date() } }
+        { $set: { gameState: nextState, updatedAt: new Date() } }
       );
+      updatedState = nextState;
     }
 
     await logAdminAudit({
@@ -382,7 +395,216 @@ export async function setTestRoomDiceAdminAction({ matchId, targetUserId = null,
 
     revalidatePath("/admin/dice-testing");
     revalidatePath(`/admin/matches/${matchId}`);
-    return { ok: true };
+    return { ok: true, state: updatedState };
+  } catch (err) {
+    return { ok: false, error: formatAuthError(err) };
+  }
+}
+
+export async function enableAdminBoardControlAction(matchId, reason = "") {
+  try {
+    const admin = await requireAdminPermission("settings:manage");
+    const cleanReason = sanitizeText(reason || "Super Admin live board control", 200);
+    const db = await getDb();
+    const matchDoc = await db.collection("matches").findOne({ matchId: String(matchId) });
+    if (!matchDoc || !matchDoc.gameState) return { ok: false, error: "Match not found." };
+
+    let updatedState = null;
+    if (global._ludoRoyalControl?.enableAdminBoardControl) {
+      const res = await global._ludoRoyalControl.enableAdminBoardControl(matchId, cleanReason, admin);
+      if (!res.ok) return res;
+      updatedState = res.state || null;
+    } else {
+      const nextState = {
+        ...matchDoc.gameState,
+        isTestRoom: true,
+        testMode: true,
+        turnDeadline: null,
+        moveSeq: (matchDoc.gameState.moveSeq || 0) + 1,
+        lastEvent: {
+          type: "ADMIN_BOARD_CONTROL_ENABLED",
+          actorId: admin.id,
+          actorName: admin.username,
+          message: `[TEST MODE] Admin Board Control enabled by ${admin.username} (non-competitive).`,
+          timestamp: Date.now(),
+        },
+      };
+      await db.collection("matches").updateOne(
+        { matchId: String(matchId) },
+        { $set: { isTestRoom: true, gameState: nextState, updatedAt: new Date() } }
+      );
+      await recordGameEvent({
+        matchId: String(matchId),
+        seq: nextState.moveSeq,
+        type: "ADMIN_BOARD_CONTROL_ENABLED",
+        actorId: admin.id,
+        actorName: admin.username,
+        payload: { reason: cleanReason },
+        snapshot: nextState,
+      });
+      updatedState = nextState;
+    }
+
+    await logAdminAudit({
+      admin,
+      action: "ADMIN_BOARD_CONTROL_ENABLED",
+      targetType: "match",
+      targetId: String(matchId),
+      reason: cleanReason,
+    });
+    revalidatePath(`/admin/matches/${matchId}`);
+    revalidatePath("/admin/matches/live");
+    return { ok: true, state: updatedState };
+  } catch (err) {
+    return { ok: false, error: formatAuthError(err) };
+  }
+}
+
+export async function setAdminTokenPositionAction({ matchId, targetUserId, tokenIndex, newPos }) {
+  try {
+    const admin = await requireAdminPermission("dice_testing:manage");
+    const tIdx = Number(tokenIndex);
+    const pos = Number(newPos);
+    if (!Number.isInteger(tIdx) || tIdx < 0 || tIdx > 3) {
+      return { ok: false, error: "Token index must be 0..3." };
+    }
+    if (!Number.isInteger(pos) || pos < -1 || pos > 56) {
+      return { ok: false, error: "Position must be between -1 (Yard) and 56 (Home)." };
+    }
+
+    const db = await getDb();
+    const matchDoc = await db.collection("matches").findOne({ matchId: String(matchId) });
+    if (!matchDoc || !matchDoc.gameState) return { ok: false, error: "Match not found." };
+    if (matchDoc.isTestRoom !== true || matchDoc.gameState.isTestRoom !== true) {
+      return {
+        ok: false,
+        error: "Enable visible Test / Board Control Mode before editing token positions.",
+      };
+    }
+
+    let updatedState = null;
+    if (global._ludoRoyalControl?.setTokenPosition) {
+      const res = await global._ludoRoyalControl.setTokenPosition(matchId, {
+        targetUserId,
+        tokenIndex: tIdx,
+        newPos: pos,
+        admin,
+      });
+      if (!res.ok) return res;
+      updatedState = res.state || null;
+    } else {
+      const nextState = JSON.parse(JSON.stringify(matchDoc.gameState));
+      const player = nextState.players.find((p) => String(p.userId) === String(targetUserId));
+      if (!player) return { ok: false, error: "Player not found." };
+      const prevPos = player.tokens[tIdx];
+      player.tokens[tIdx] = pos;
+      player.finishedCount = player.tokens.filter((x) => x === 56).length;
+      nextState.moveSeq = (nextState.moveSeq || 0) + 1;
+      nextState.lastEvent = {
+        type: "ADMIN_SET_TOKEN_POS",
+        actorId: admin.id,
+        actorName: admin.username,
+        color: player.color,
+        tokenIndex: tIdx,
+        fromPos: prevPos,
+        toPos: pos,
+        message: `[ADMIN CONTROL] Moved ${player.username}'s Token #${tIdx + 1} from ${prevPos} → ${pos}.`,
+        timestamp: Date.now(),
+      };
+      await db.collection("matches").updateOne(
+        { matchId: String(matchId) },
+        { $set: { gameState: nextState, updatedAt: new Date() } }
+      );
+      await recordGameEvent({
+        matchId: String(matchId),
+        seq: nextState.moveSeq,
+        type: "ADMIN_SET_TOKEN_POS",
+        actorId: admin.id,
+        actorName: admin.username,
+        color: player.color,
+        payload: { targetUserId, tokenIndex: tIdx, fromPos: prevPos, toPos: pos },
+        snapshot: nextState,
+      });
+      updatedState = nextState;
+    }
+
+    await logAdminAudit({
+      admin,
+      action: "ADMIN_SET_TOKEN_POS",
+      targetType: "match",
+      targetId: String(matchId),
+      reason: `Moved token #${tIdx + 1} to pos ${pos}`,
+      metadata: { targetUserId, tokenIndex: tIdx, newPos: pos },
+    });
+    revalidatePath(`/admin/matches/${matchId}`);
+    return { ok: true, state: updatedState };
+  } catch (err) {
+    return { ok: false, error: formatAuthError(err) };
+  }
+}
+
+export async function setAdminActiveTurnAction({ matchId, targetUserId }) {
+  try {
+    const admin = await requireAdminPermission("dice_testing:manage");
+    const db = await getDb();
+    const matchDoc = await db.collection("matches").findOne({ matchId: String(matchId) });
+    if (!matchDoc || !matchDoc.gameState) return { ok: false, error: "Match not found." };
+    if (matchDoc.isTestRoom !== true || matchDoc.gameState.isTestRoom !== true) {
+      return {
+        ok: false,
+        error: "Enable visible Test / Board Control Mode before switching turns.",
+      };
+    }
+
+    let updatedState = null;
+    if (global._ludoRoyalControl?.setActiveTurn) {
+      const res = await global._ludoRoyalControl.setActiveTurn(matchId, { targetUserId, admin });
+      if (!res.ok) return res;
+      updatedState = res.state || null;
+    } else {
+      const nextState = JSON.parse(JSON.stringify(matchDoc.gameState));
+      const pIdx = nextState.players.findIndex((p) => String(p.userId) === String(targetUserId));
+      if (pIdx === -1) return { ok: false, error: "Player not found." };
+      nextState.turnIndex = pIdx;
+      nextState.phase = "ROLL";
+      nextState.validMoves = [];
+      nextState.consecutiveSixes = 0;
+      nextState.moveSeq = (nextState.moveSeq || 0) + 1;
+      nextState.lastEvent = {
+        type: "ADMIN_SET_TURN",
+        actorId: admin.id,
+        actorName: admin.username,
+        color: nextState.players[pIdx].color,
+        message: `[ADMIN CONTROL] Active turn switched to ${nextState.players[pIdx].username}.`,
+        timestamp: Date.now(),
+      };
+      await db.collection("matches").updateOne(
+        { matchId: String(matchId) },
+        { $set: { gameState: nextState, updatedAt: new Date() } }
+      );
+      await recordGameEvent({
+        matchId: String(matchId),
+        seq: nextState.moveSeq,
+        type: "ADMIN_SET_TURN",
+        actorId: admin.id,
+        actorName: admin.username,
+        color: nextState.players[pIdx].color,
+        payload: { targetUserId },
+        snapshot: nextState,
+      });
+      updatedState = nextState;
+    }
+
+    await logAdminAudit({
+      admin,
+      action: "ADMIN_SET_TURN",
+      targetType: "match",
+      targetId: String(matchId),
+      reason: `Switched active turn to ${targetUserId}`,
+      metadata: { targetUserId },
+    });
+    revalidatePath(`/admin/matches/${matchId}`);
+    return { ok: true, state: updatedState };
   } catch (err) {
     return { ok: false, error: formatAuthError(err) };
   }

@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Coins,
   Copy,
   QrCode,
   ShieldCheck,
@@ -14,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  buyStoreItemWithCoinsAction,
   checkPaymentOrderStatusAction,
   createStoreUpiOrderAction,
   equipCosmeticAction,
@@ -25,6 +27,7 @@ import { soundManager } from "@/lib/sound";
 
 const CATEGORIES = [
   { id: "all", label: "All Items" },
+  { id: "coin_pack", label: "🪙 Buy Coins" },
   { id: "token_skin", label: "Token Skins" },
   { id: "dice_skin", label: "Dice Skins" },
   { id: "board_theme", label: "Board Themes" },
@@ -34,9 +37,17 @@ const CATEGORIES = [
   { id: "subscription", label: "VIP Pass" },
 ];
 
-export default function StoreClient({ products, inventory, user }) {
+export default function StoreClient({
+  products,
+  inventory,
+  user,
+  coinBalance = 0,
+  initialCategory = "all",
+}) {
   const router = useRouter();
-  const [cat, setCat] = useState("all");
+  const validCat = CATEGORIES.some((c) => c.id === initialCategory) ? initialCategory : "all";
+  const [cat, setCat] = useState(validCat);
+  const [balance, setBalance] = useState(Number(coinBalance || 0));
   const [activeOrder, setActiveOrder] = useState(null);
   const [utrInput, setUtrInput] = useState("");
   const [vpaCopied, setVpaCopied] = useState(false);
@@ -122,6 +133,25 @@ export default function StoreClient({ products, inventory, user }) {
     }
   }
 
+  async function handleBuyWithCoins(productId) {
+    soundManager.play("click");
+    setBusyId(`coins_${productId}`);
+    setMsg({ type: "", text: "" });
+    const res = await buyStoreItemWithCoinsAction(productId);
+    setBusyId(null);
+    if (res.ok) {
+      soundManager.play("win");
+      if (typeof res.newBalance === "number") setBalance(res.newBalance);
+      setMsg({
+        type: "ok",
+        text: `Unlocked ${res.productName} for ${Number(res.coinPrice).toLocaleString()} Royal Coins!`,
+      });
+      router.refresh();
+    } else {
+      setMsg({ type: "err", text: res.error || "Could not unlock with coins." });
+    }
+  }
+
   async function handleEquip(productId) {
     soundManager.play("click");
     setBusyId(productId);
@@ -146,15 +176,39 @@ export default function StoreClient({ products, inventory, user }) {
 
   return (
     <div className="space-y-6">
-      {/* Fairness & Isolation Guarantee */}
+      {/* Live Coin Balance + Buy Coins Bar */}
+      <div className="rounded-2xl bg-gradient-to-r from-amber-500/15 via-royal-900 to-royal-900 border border-gold-400/40 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-gold-500/20 border border-gold-400/40 flex items-center justify-center shrink-0">
+            <Coins className="w-6 h-6 text-gold-400" />
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-wider font-bold text-slate-400">
+              Your Royal Coin Balance
+            </p>
+            <p className="text-xl font-black text-gold-300">
+              🪙 {balance.toLocaleString()} Coins
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setCat("coin_pack")}
+          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-xs shadow-gold active:scale-95 transition"
+        >
+          + Buy Coin Packs (UPI)
+        </button>
+      </div>
+
+      {/* Fairness & Virtual Goods Notice */}
       <div className="rounded-2xl bg-purple-500/10 border border-purple-400/30 p-4 flex items-start gap-3 text-xs text-purple-100">
         <ShieldCheck className="w-5 h-5 text-purple-300 shrink-0 mt-0.5" />
         <div>
-          <p className="font-extrabold text-white">100% Fair Cosmetic Store (UPI Payment Wallet Only)</p>
+          <p className="font-extrabold text-white">100% Fair Virtual Store (No Cash Withdrawal)</p>
           <p>
-            All store items are purely cosmetic skins, themes, frames, and VIP flair. Purchases are
-            verified server-side via UPI gateway webhooks, NEVER affect dice randomness, and NEVER
-            fund the Game Wallet.
+            Buy virtual Royal Coin Packs via verified UPI (QR + UTR / Gateway) and spend Coins on
+            cosmetic skins, dice, board themes, VIP & tournaments. Virtual coins are non-withdrawable
+            and NEVER affect dice randomness.
           </p>
         </div>
       </div>
@@ -192,65 +246,102 @@ export default function StoreClient({ products, inventory, user }) {
       {/* Store Product Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map((item) => {
-          const owned = ownedMap.get(item.productId);
+          const isCoinPack = item.category === "coin_pack";
+          const owned = !isCoinPack ? ownedMap.get(item.productId) : null;
           const isVipActive = item.category === "subscription" && user.isVip;
 
           return (
             <div
               key={item.productId}
-              className="rounded-3xl bg-royal-900 border border-white/10 p-5 flex flex-col justify-between gap-4 shadow-royal"
+              className={`rounded-3xl p-5 flex flex-col justify-between gap-4 shadow-royal border ${
+                isCoinPack
+                  ? "bg-gradient-to-b from-amber-500/15 via-royal-900 to-royal-950 border-gold-400/45"
+                  : "bg-royal-900 border-white/10"
+              }`}
             >
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="w-12 h-12 rounded-2xl bg-royal-800 border border-gold-400/30 flex items-center justify-center text-2xl">
                     {item.previewData?.badge || "✨"}
                   </span>
-                  <span className="text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1 rounded-full bg-royal-950 text-gold-300 border border-white/10">
-                    {item.category.replace("_", " ")}
+                  <span
+                    className={`text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1 rounded-full border ${
+                      isCoinPack
+                        ? "bg-gold-500/20 text-gold-300 border-gold-400/40"
+                        : "bg-royal-950 text-gold-300 border-white/10"
+                    }`}
+                  >
+                    {isCoinPack
+                      ? item.previewData?.bonusTag || "COIN PACK"
+                      : item.category.replace("_", " ")}
                   </span>
                 </div>
                 <div>
                   <h3 className="text-base font-black text-white">{item.name}</h3>
+                  {isCoinPack && item.coinsAmount > 0 && (
+                    <p className="text-xs font-extrabold text-emerald-300 mt-0.5">
+                      +{item.coinsAmount.toLocaleString()} Royal Coins Instant Credit
+                    </p>
+                  )}
                   <p className="text-xs text-slate-400 mt-1">{item.description}</p>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                <span className="text-lg font-black text-white">₹{item.priceInr}</span>
+              <div className="pt-3 border-t border-white/10 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-lg font-black text-white">₹{item.priceInr}</span>
 
-                {owned ? (
-                  owned.equipped ? (
-                    <button
-                      type="button"
-                      onClick={() => handleUnequip(item.category)}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold flex items-center gap-1"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      Equipped (Unequip)
-                    </button>
+                  {owned ? (
+                    owned.equipped ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUnequip(item.category)}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold flex items-center gap-1"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        Equipped (Unequip)
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyId === item.productId}
+                        onClick={() => handleEquip(item.productId)}
+                        className="px-4 py-2 rounded-xl bg-indigo-500 text-white text-xs font-extrabold"
+                      >
+                        Equip
+                      </button>
+                    )
                   ) : (
                     <button
                       type="button"
                       disabled={busyId === item.productId}
-                      onClick={() => handleEquip(item.productId)}
-                      className="px-4 py-2 rounded-xl bg-indigo-500 text-white text-xs font-extrabold"
+                      onClick={() => handleBuy(item.productId)}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-xs flex items-center gap-1.5 active:scale-95 transition"
                     >
-                      Equip
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      {busyId === item.productId
+                        ? "Creating Order..."
+                        : isCoinPack
+                          ? `Buy ₹${item.priceInr} (UPI)`
+                          : isVipActive
+                            ? "Extend VIP (UPI)"
+                            : "Buy via UPI"}
                     </button>
-                  )
-                ) : (
+                  )}
+                </div>
+
+                {/* Alternative: Buy Cosmetic / VIP directly with Royal Coins */}
+                {!isCoinPack && !owned && item.priceCoins > 0 && (
                   <button
                     type="button"
-                    disabled={busyId === item.productId}
-                    onClick={() => handleBuy(item.productId)}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-xs flex items-center gap-1.5 active:scale-95 transition"
+                    disabled={busyId === `coins_${item.productId}`}
+                    onClick={() => handleBuyWithCoins(item.productId)}
+                    className="w-full py-2 px-3 rounded-xl bg-royal-800 hover:bg-royal-700 border border-gold-400/30 text-gold-300 font-extrabold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition"
                   >
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                    {busyId === item.productId
-                      ? "Creating Order..."
-                      : isVipActive
-                        ? "Extend VIP (UPI)"
-                        : "Buy via UPI"}
+                    <Coins className="w-3.5 h-3.5" />
+                    {busyId === `coins_${item.productId}`
+                      ? "Unlocking..."
+                      : `Unlock with ${item.priceCoins.toLocaleString()} Coins`}
                   </button>
                 )}
               </div>

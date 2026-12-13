@@ -72,6 +72,8 @@ export default async function AdminMatchSpectatorPage({ params }) {
       initialEvents={initialEvents}
       initialDiceLogs={initialDiceLogs}
       canModerate={hasPermission(admin, "matches:moderate")}
+      canDiceControl={hasPermission(admin, "dice_testing:manage")}
+      isSuperAdmin={admin.roleKey === "SUPER_ADMIN"}
     />
   );
 }

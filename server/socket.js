@@ -497,6 +497,7 @@ function attachSocketServer(httpServer) {
         adminUsername: admin.username,
         setAt: Date.now(),
       };
+      entry.state.moveSeq = (entry.state.moveSeq || 0) + 1;
       entry.state.lastEvent = {
         ...entry.state.lastEvent,
         message: `[TEST MODE] Next dice queued as ${val} by ${admin.username}.`,
@@ -505,7 +506,135 @@ function attachSocketServer(httpServer) {
 
       await persistMatchState(entry);
       broadcastMatchState(entry);
-      return { ok: true };
+      return { ok: true, state: entry.state };
+    },
+
+    async enableAdminBoardControl(matchId, reason, admin) {
+      const entry = await loadMatchEntry(matchId);
+      if (!entry) return { ok: false, error: "Match not found." };
+      if (!["active", "paused"].includes(entry.state.status)) {
+        return { ok: false, error: "Match is already finished or cancelled." };
+      }
+
+      clearMatchTimers(entry);
+      entry.isTestRoom = true;
+      entry.state.isTestRoom = true;
+      entry.state.testMode = true;
+      entry.state.turnDeadline = null;
+      entry.state.moveSeq = (entry.state.moveSeq || 0) + 1;
+      entry.state.lastEvent = {
+        type: "ADMIN_BOARD_CONTROL_ENABLED",
+        actorId: admin.id,
+        actorName: admin.username,
+        message: `[TEST MODE] Admin Board Control enabled by ${admin.username} (non-competitive).`,
+        timestamp: Date.now(),
+      };
+
+      const db = await getDb();
+      await db.collection("matches").updateOne(
+        { matchId: entry.matchId },
+        { $set: { isTestRoom: true, gameState: entry.state, updatedAt: new Date() } }
+      );
+      await recordGameEvent({
+        matchId,
+        seq: entry.state.moveSeq,
+        type: "ADMIN_BOARD_CONTROL_ENABLED",
+        actorId: admin.id,
+        actorName: admin.username,
+        payload: { reason: reason || "Super Admin board control" },
+        snapshot: entry.state,
+      });
+      broadcastMatchState(entry);
+      return { ok: true, state: entry.state };
+    },
+
+    async setTokenPosition(matchId, { targetUserId, tokenIndex, newPos, admin }) {
+      const entry = await loadMatchEntry(matchId);
+      if (!entry) return { ok: false, error: "Match not found." };
+      if (!entry.state.isTestRoom || !entry.state.testMode) {
+        return { ok: false, error: "Enable Test / Board Control Mode first." };
+      }
+
+      const player = entry.state.players.find((p) => String(p.userId) === String(targetUserId));
+      if (!player) return { ok: false, error: "Player not found." };
+
+      const tIdx = Number(tokenIndex);
+      const pos = Number(newPos);
+      if (!Number.isInteger(tIdx) || tIdx < 0 || tIdx > 3) {
+        return { ok: false, error: "Token index must be 0 to 3." };
+      }
+      if (!Number.isInteger(pos) || pos < -1 || pos > 56) {
+        return { ok: false, error: "Position must be between -1 (Yard) and 56 (Home)." };
+      }
+
+      const prevPos = player.tokens[tIdx];
+      player.tokens[tIdx] = pos;
+      player.finishedCount = player.tokens.filter((x) => x === 56).length;
+      entry.state.moveSeq = (entry.state.moveSeq || 0) + 1;
+      entry.state.lastEvent = {
+        type: "ADMIN_SET_TOKEN_POS",
+        actorId: admin.id,
+        actorName: admin.username,
+        color: player.color,
+        tokenIndex: tIdx,
+        fromPos: prevPos,
+        toPos: pos,
+        message: `[ADMIN CONTROL] Moved ${player.username}'s Token #${tIdx + 1} from ${prevPos} → ${pos}.`,
+        timestamp: Date.now(),
+      };
+
+      await persistMatchState(entry);
+      await recordGameEvent({
+        matchId,
+        seq: entry.state.moveSeq,
+        type: "ADMIN_SET_TOKEN_POS",
+        actorId: admin.id,
+        actorName: admin.username,
+        color: player.color,
+        payload: { targetUserId, tokenIndex: tIdx, fromPos: prevPos, toPos: pos },
+        snapshot: entry.state,
+      });
+      broadcastMatchState(entry);
+      return { ok: true, state: entry.state };
+    },
+
+    async setActiveTurn(matchId, { targetUserId, admin }) {
+      const entry = await loadMatchEntry(matchId);
+      if (!entry) return { ok: false, error: "Match not found." };
+      if (!entry.state.isTestRoom || !entry.state.testMode) {
+        return { ok: false, error: "Enable Test / Board Control Mode first." };
+      }
+
+      const pIdx = entry.state.players.findIndex((p) => String(p.userId) === String(targetUserId));
+      if (pIdx === -1) return { ok: false, error: "Player not found." };
+
+      entry.state.turnIndex = pIdx;
+      entry.state.phase = "ROLL";
+      entry.state.validMoves = [];
+      entry.state.consecutiveSixes = 0;
+      entry.state.moveSeq = (entry.state.moveSeq || 0) + 1;
+      entry.state.lastEvent = {
+        type: "ADMIN_SET_TURN",
+        actorId: admin.id,
+        actorName: admin.username,
+        color: entry.state.players[pIdx].color,
+        message: `[ADMIN CONTROL] Active turn switched to ${entry.state.players[pIdx].username}.`,
+        timestamp: Date.now(),
+      };
+
+      await persistMatchState(entry);
+      await recordGameEvent({
+        matchId,
+        seq: entry.state.moveSeq,
+        type: "ADMIN_SET_TURN",
+        actorId: admin.id,
+        actorName: admin.username,
+        color: entry.state.players[pIdx].color,
+        payload: { targetUserId },
+        snapshot: entry.state,
+      });
+      broadcastMatchState(entry);
+      return { ok: true, state: entry.state };
     },
 
     async resetTestMatch(matchId, admin) {

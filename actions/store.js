@@ -6,6 +6,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import { requireUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { debitGameCoins } from "@/lib/wallet-service";
 import {
   createUpiStoreOrder,
   processVerifiedPaymentWebhook,
@@ -178,6 +179,107 @@ export async function unequipCosmeticAction(category) {
 
     revalidatePath("/store");
     return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+export async function buyStoreItemWithCoinsAction(productId) {
+  try {
+    const user = await requireUser();
+    const rl = checkRateLimit(`coin_buy:${user.id}`, 12, 60_000);
+    if (!rl.ok) return { ok: false, error: "Too many purchase requests. Please wait." };
+
+    const db = await getDb();
+    const product = await db.collection("store_products").findOne({
+      productId: String(productId),
+      active: true,
+    });
+    if (!product) return { ok: false, error: "Store item not found." };
+    if (product.category === "coin_pack") {
+      return { ok: false, error: "Coin packs are purchased via verified UPI." };
+    }
+
+    const coinPrice = Math.max(
+      100,
+      Math.floor(Number(product.priceCoins || Number(product.priceInr || 49) * 25))
+    );
+
+    if (product.category !== "subscription") {
+      const owned = await db.collection("user_inventory").findOne({
+        userId: user.id,
+        productId: product.productId,
+        revoked: { $ne: true },
+      });
+      if (owned) return { ok: false, error: "You already own this item!" };
+    }
+
+    const debit = await debitGameCoins({
+      userId: user.id,
+      type: "store_purchase",
+      amount: coinPrice,
+      referenceId: product.productId,
+      description: `Bought ${product.name} with Royal Coins`,
+    });
+    if (!debit.ok) {
+      return {
+        ok: false,
+        error: debit.error || "Not enough Royal Coins. Buy a Coin Pack or claim Daily Rewards!",
+      };
+    }
+
+    const now = new Date();
+    if (product.category === "subscription") {
+      const days = product.durationDays || 30;
+      const userDoc = await db.collection("users").findOne({ _id: new ObjectId(user.id) });
+      const baseTime =
+        userDoc?.vipUntil && new Date(userDoc.vipUntil) > now
+          ? new Date(userDoc.vipUntil).getTime()
+          : now.getTime();
+      const expiresAt = new Date(baseTime + days * 24 * 60 * 60 * 1000);
+      await db.collection("users").updateOne(
+        { _id: new ObjectId(user.id) },
+        { $set: { vipUntil: expiresAt, updatedAt: now } }
+      );
+    } else {
+      await db.collection("user_inventory").updateOne(
+        { userId: user.id, productId: product.productId },
+        {
+          $set: {
+            userId: user.id,
+            productId: product.productId,
+            productName: product.name,
+            category: product.category,
+            orderId: `COINS_${Date.now().toString(36).toUpperCase()}`,
+            previewData: product.previewData || {},
+            revoked: false,
+            updatedAt: now,
+          },
+          $setOnInsert: { equipped: false, acquiredAt: now },
+        },
+        { upsert: true }
+      );
+    }
+
+    await db.collection("notifications").insertOne({
+      userId: user.id,
+      type: "purchase_confirmed",
+      title: "Unlocked with Royal Coins!",
+      body: `You unlocked ${product.name} for ${coinPrice.toLocaleString()} Royal Coins.`,
+      data: { productId: product.productId, coinPrice },
+      read: false,
+      createdAt: now,
+    });
+
+    revalidatePath("/store");
+    revalidatePath("/wallet");
+    revalidatePath("/profile");
+    return {
+      ok: true,
+      productName: product.name,
+      coinPrice,
+      newBalance: debit.wallet?.balance ?? null,
+    };
   } catch (err) {
     return { ok: false, error: err.message };
   }
