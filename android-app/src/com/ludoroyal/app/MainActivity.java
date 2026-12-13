@@ -1,0 +1,507 @@
+package com.ludoroyal.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends Activity {
+
+    private static final String APP_URL = "https://ludo-royal-blue.vercel.app";
+    private static final String ALLOWED_HOST = "ludo-royal-blue.vercel.app";
+    private static final int REQ_AUDIO_PERMISSION = 1001;
+
+    private FrameLayout rootContainer;
+    private WebView webView;
+    private LinearLayout splashOverlay;
+    private LinearLayout errorOverlay;
+    private ProgressBar loadingBar;
+
+    private PermissionRequest pendingWebPermission;
+    private long lastBackPressMs = 0L;
+    private boolean pageLoadedOnce = false;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        configureWindowAndStatusBar();
+        buildLayout();
+        setupKeyboardAndSystemInsets();
+        configureWebView();
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
+        } else {
+            webView.loadUrl(APP_URL);
+        }
+    }
+
+    private void configureWindowAndStatusBar() {
+        Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        window.setStatusBarColor(Color.parseColor("#070B1A"));
+        window.setNavigationBarColor(Color.parseColor("#070B1A"));
+        window.setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                        | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+        );
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsAppearance(
+                        0,
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                );
+            }
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void buildLayout() {
+        rootContainer = new FrameLayout(this);
+        rootContainer.setBackgroundColor(Color.parseColor("#070B1A"));
+        rootContainer.setFitsSystemWindows(false);
+
+        // Main WebView
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#070B1A"));
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+        rootContainer.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        // Top subtle gold loading progress bar
+        loadingBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        loadingBar.setMax(100);
+        loadingBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(3),
+                Gravity.TOP
+        );
+        rootContainer.addView(loadingBar, barParams);
+
+        // Branded Royal Splash Overlay (8dp grid)
+        splashOverlay = new LinearLayout(this);
+        splashOverlay.setOrientation(LinearLayout.VERTICAL);
+        splashOverlay.setGravity(Gravity.CENTER);
+        splashOverlay.setBackgroundColor(Color.parseColor("#070B1A"));
+        splashOverlay.setPadding(dp(24), dp(24), dp(24), dp(24));
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(96), dp(96));
+        logoParams.bottomMargin = dp(16);
+        splashOverlay.addView(logo, logoParams);
+
+        TextView title = new TextView(this);
+        title.setText("LUDO ROYAL");
+        title.setTextSize(28f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(Color.parseColor("#F5C451"));
+        title.setGravity(Gravity.CENTER);
+        splashOverlay.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Multiplayer Royal Arena");
+        subtitle.setTextSize(14f);
+        subtitle.setTextColor(Color.parseColor("#CBD5E1"));
+        subtitle.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        subParams.topMargin = dp(8);
+        subParams.bottomMargin = dp(24);
+        splashOverlay.addView(subtitle, subParams);
+
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        splashOverlay.addView(spinner);
+
+        rootContainer.addView(splashOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        // Offline / Error Retry Overlay (48dp button, 16dp margins, high contrast)
+        errorOverlay = new LinearLayout(this);
+        errorOverlay.setOrientation(LinearLayout.VERTICAL);
+        errorOverlay.setGravity(Gravity.CENTER);
+        errorOverlay.setBackgroundColor(Color.parseColor("#070B1A"));
+        errorOverlay.setPadding(dp(24), dp(24), dp(24), dp(24));
+        errorOverlay.setVisibility(View.GONE);
+
+        TextView errTitle = new TextView(this);
+        errTitle.setText("Connection Lost");
+        errTitle.setTextSize(22f);
+        errTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        errTitle.setTextColor(Color.WHITE);
+        errTitle.setGravity(Gravity.CENTER);
+        errorOverlay.addView(errTitle);
+
+        TextView errDesc = new TextView(this);
+        errDesc.setText("Please check your internet connection and try again.");
+        errDesc.setTextSize(14f);
+        errDesc.setTextColor(Color.parseColor("#CBD5E1"));
+        errDesc.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams errDescParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        errDescParams.topMargin = dp(8);
+        errDescParams.bottomMargin = dp(24);
+        errorOverlay.addView(errDesc, errDescParams);
+
+        Button retryBtn = new Button(this);
+        retryBtn.setText("Retry Connection");
+        retryBtn.setAllCaps(false);
+        retryBtn.setTextSize(16f);
+        retryBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        retryBtn.setTextColor(Color.parseColor("#070B1A"));
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(Color.parseColor("#F5C451"));
+        btnBg.setCornerRadius(dp(12));
+        retryBtn.setBackground(btnBg);
+        retryBtn.setOnClickListener(v -> {
+            errorOverlay.setVisibility(View.GONE);
+            splashOverlay.setVisibility(View.VISIBLE);
+            webView.reload();
+        });
+        LinearLayout.LayoutParams retryParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48)
+        );
+        errorOverlay.addView(retryBtn, retryParams);
+
+        rootContainer.addView(errorOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        setContentView(rootContainer);
+    }
+
+    /**
+     * Ensures the WebView ALWAYS respects system bars AND smoothly resizes up
+     * when the soft keyboard opens on Android 7 through Android 15/16 (including ColorOS/MIUI).
+     */
+    private void setupKeyboardAndSystemInsets() {
+        rootContainer.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Insets sysBars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                );
+                Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                int bottom = Math.max(sysBars.bottom, ime.bottom);
+                view.setPadding(sysBars.left, sysBars.top, sysBars.right, bottom);
+                if (ime.bottom > 0) {
+                    scrollFocusedInputIntoView();
+                }
+                return WindowInsets.CONSUMED;
+            } else {
+                int left = insets.getSystemWindowInsetLeft();
+                int top = insets.getSystemWindowInsetTop();
+                int right = insets.getSystemWindowInsetRight();
+                int bottom = insets.getSystemWindowInsetBottom();
+                view.setPadding(left, top, right, bottom);
+                if (bottom > dp(120)) {
+                    scrollFocusedInputIntoView();
+                }
+                return insets.consumeSystemWindowInsets();
+            }
+        });
+
+        // Fallback listener for older OEM Android WebViews (API < 30)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            rootContainer.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+                Rect visibleFrame = new Rect();
+                rootContainer.getWindowVisibleDisplayFrame(visibleFrame);
+                int screenHeight = rootContainer.getRootView().getHeight();
+                int keypadHeight = screenHeight - visibleFrame.bottom;
+                int desiredBottom = keypadHeight > screenHeight * 0.15 ? keypadHeight : 0;
+                if (rootContainer.getPaddingBottom() != desiredBottom) {
+                    rootContainer.setPadding(
+                            rootContainer.getPaddingLeft(),
+                            rootContainer.getPaddingTop(),
+                            rootContainer.getPaddingRight(),
+                            desiredBottom
+                    );
+                    if (desiredBottom > 0) {
+                        scrollFocusedInputIntoView();
+                    }
+                }
+            });
+        }
+    }
+
+    private void scrollFocusedInputIntoView() {
+        if (webView == null) return;
+        webView.postDelayed(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(
+                        "(function(){var el=document.activeElement;if(el && (el.tagName==='INPUT'||el.tagName==='TEXTAREA')){el.scrollIntoView({behavior:'smooth',block:'center'});}})();",
+                        null
+                );
+            }
+        }, 120);
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void configureWebView() {
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null) return false;
+                String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+                String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+
+                // Keep Ludo Royal app navigation inside WebView
+                if (("https".equals(scheme) || "http".equals(scheme)) && ALLOWED_HOST.equals(host)) {
+                    return false;
+                }
+
+                // Open UPI apps, WhatsApp share, tel, mailto, or external links natively
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "No app found to open link", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                pageLoadedOnce = true;
+                splashOverlay.setVisibility(View.GONE);
+                errorOverlay.setVisibility(View.GONE);
+                loadingBar.setVisibility(View.GONE);
+                CookieManager.getInstance().flush();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request != null && request.isForMainFrame()) {
+                    splashOverlay.setVisibility(View.GONE);
+                    errorOverlay.setVisibility(View.VISIBLE);
+                }
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (pageLoadedOnce) {
+                    loadingBar.setProgress(newProgress);
+                    loadingBar.setVisibility(newProgress < 100 ? View.VISIBLE : View.GONE);
+                }
+            }
+
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> handleWebPermissionRequest(request));
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingWebPermission == request) {
+                    pendingWebPermission = null;
+                }
+            }
+        });
+    }
+
+    private void handleWebPermissionRequest(PermissionRequest request) {
+        if (request == null) return;
+
+        // Only grant WebRTC permissions to our own Ludo Royal origin
+        Uri origin = request.getOrigin();
+        String originHost = origin != null && origin.getHost() != null ? origin.getHost().toLowerCase() : "";
+        boolean trusted = ALLOWED_HOST.equals(originHost)
+                || "localhost".equals(originHost)
+                || "127.0.0.1".equals(originHost);
+
+        if (!trusted) {
+            request.deny();
+            return;
+        }
+
+        String[] requested = request.getResources();
+        List<String> audioResources = new ArrayList<>();
+        boolean needsAudio = false;
+        for (String res : requested) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
+                needsAudio = true;
+                audioResources.add(res);
+            }
+        }
+
+        if (!needsAudio) {
+            request.deny();
+            return;
+        }
+
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            request.grant(audioResources.toArray(new String[0]));
+        } else {
+            // Cancel any stale pending request before prompting user
+            if (pendingWebPermission != null) {
+                try {
+                    pendingWebPermission.deny();
+                } catch (Exception ignored) {
+                }
+            }
+            pendingWebPermission = request;
+            requestPermissions(
+                    new String[]{Manifest.permission.RECORD_AUDIO},
+                    REQ_AUDIO_PERMISSION
+            );
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_AUDIO_PERMISSION && pendingWebPermission != null) {
+            PermissionRequest req = pendingWebPermission;
+            pendingWebPermission = null;
+
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+
+            if (granted) {
+                try {
+                    req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } catch (Exception ignored) {
+                }
+            } else {
+                try {
+                    req.deny();
+                } catch (Exception ignored) {
+                }
+                Toast.makeText(
+                        this,
+                        "Microphone permission denied. Enable Mic in App Settings for Live Voice Chat.",
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastBackPressMs < 2000) {
+            super.onBackPressed();
+        } else {
+            lastBackPressMs = now;
+            Toast.makeText(this, "Press back again to exit Ludo Royal", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (webView != null) {
+            webView.saveState(outState);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) webView.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (pendingWebPermission != null) {
+            try {
+                pendingWebPermission.deny();
+            } catch (Exception ignored) {
+            }
+            pendingWebPermission = null;
+        }
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+}

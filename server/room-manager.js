@@ -18,9 +18,10 @@ function generateMatchId(prefix = "lr") {
   return `${prefix}_${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
 }
 
-async function createRoom({ host, mode = "private", maxPlayers = 4, name = "" }) {
+async function createRoom({ host, mode = "private", maxPlayers = 4, name = "", variant = "classic" }) {
   const db = await getDb();
-  const clampedMax = [2, 3, 4].includes(Number(maxPlayers)) ? Number(maxPlayers) : 4;
+  const cleanVariant = ["classic", "rush", "team2v2"].includes(String(variant)) ? String(variant) : "classic";
+  const clampedMax = cleanVariant === "team2v2" ? 4 : [2, 3, 4].includes(Number(maxPlayers)) ? Number(maxPlayers) : 4;
   const seatColors = getSeatColors(clampedMax);
 
   let roomCode = generateRoomCode();
@@ -35,6 +36,7 @@ async function createRoom({ host, mode = "private", maxPlayers = 4, name = "" })
     roomCode,
     name: name || `${host.username}'s Royal Table`,
     mode, // private | online
+    variant: cleanVariant,
     maxPlayers: clampedMax,
     status: "waiting", // waiting | playing | finished
     hostId: String(host.userId),
@@ -244,6 +246,7 @@ async function startRoomMatch({ roomCode, hostUserId }) {
   const gameState = createInitialGameState(orderedPlayers, {
     matchId,
     mode: room.mode,
+    variant: room.variant || "classic",
     turnTimeoutMs: 30000,
   });
 
@@ -253,6 +256,7 @@ async function startRoomMatch({ roomCode, hostUserId }) {
     roomId: String(room._id),
     roomCode: code,
     mode: room.mode,
+    variant: gameState.variant,
     status: "active",
     players: gameState.players.map((p) => ({
       userId: p.userId,
@@ -300,6 +304,7 @@ function sanitizeRoom(doc) {
     roomCode: doc.roomCode,
     name: doc.name,
     mode: doc.mode,
+    variant: doc.variant || "classic",
     maxPlayers: doc.maxPlayers,
     status: doc.status,
     hostId: doc.hostId,

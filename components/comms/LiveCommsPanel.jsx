@@ -128,6 +128,24 @@ export default function LiveCommsPanel({
   const [speakingIds, setSpeakingIds] = useState({});
   const [voiceError, setVoiceError] = useState("");
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
+
+  // Lift bottom chat drawer above Android soft keyboard on WebViews & mobile browsers
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const updateOffset = () => {
+      const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setKeyboardOffset(inset > 40 ? inset : 0);
+    };
+    updateOffset();
+    vv.addEventListener("resize", updateOffset);
+    vv.addEventListener("scroll", updateOffset);
+    return () => {
+      vv.removeEventListener("resize", updateOffset);
+      vv.removeEventListener("scroll", updateOffset);
+    };
+  }, []);
 
   // Refs for WebRTC & cleanup
   const isOpenRef = useRef(isOpen);
@@ -974,7 +992,10 @@ export default function LiveCommsPanel({
 
       {/* Sleek Bottom-Sheet Drawer (Live Voice + Live Text Chat) */}
       {isOpen && (
-        <div className="fixed inset-x-0 bottom-0 z-50 px-2 pb-2 sm:pb-3 pointer-events-none">
+        <div
+          className="fixed inset-x-0 bottom-0 z-50 px-2 pb-2 sm:pb-3 pointer-events-none transition-[bottom] duration-150"
+          style={keyboardOffset > 0 ? { bottom: `${keyboardOffset}px` } : undefined}
+        >
           <div className="pointer-events-auto w-full max-w-lg mx-auto rounded-3xl bg-royal-900/98 backdrop-blur-md border-2 border-gold-400/45 shadow-royal overflow-hidden">
             {/* Drawer Top Tabs & Close */}
             <div className="px-3.5 py-2.5 bg-royal-950/75 border-b border-white/10 flex items-center justify-between gap-2">
@@ -1121,6 +1142,11 @@ export default function LiveCommsPanel({
                     type="text"
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
+                    onFocus={(e) => {
+                      setTimeout(() => {
+                        e.target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                      }, 220);
+                    }}
                     placeholder="Type a message..."
                     maxLength={160}
                     className="flex-1 bg-royal-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold-400"

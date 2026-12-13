@@ -21,10 +21,11 @@ function newMatchId(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
 }
 
-export async function createAIMatchAction({ botCount = 1, difficulty = "medium" } = {}) {
+export async function createAIMatchAction({ botCount = 1, difficulty = "medium", variant = "classic" } = {}) {
   try {
     const user = await requireUser();
-    const count = Math.min(3, Math.max(1, Number(botCount) || 1));
+    const cleanVariant = ["classic", "rush", "team2v2"].includes(String(variant)) ? String(variant) : "classic";
+    const count = cleanVariant === "team2v2" ? 3 : Math.min(3, Math.max(1, Number(botCount) || 1));
     const diff = ["easy", "medium", "hard"].includes(String(difficulty).toLowerCase())
       ? String(difficulty).toLowerCase()
       : "medium";
@@ -61,6 +62,7 @@ export async function createAIMatchAction({ botCount = 1, difficulty = "medium" 
     const gameState = createInitialGameState(players, {
       matchId,
       mode: "ai",
+      variant: cleanVariant,
       turnTimeoutMs: 0,
     });
 
@@ -70,6 +72,7 @@ export async function createAIMatchAction({ botCount = 1, difficulty = "medium" 
       matchId,
       roomCode: null,
       mode: "ai",
+      variant: gameState.variant,
       status: "active",
       players: gameState.players.map((p) => ({
         userId: p.userId,
@@ -98,10 +101,16 @@ export async function createAIMatchAction({ botCount = 1, difficulty = "medium" 
   }
 }
 
-export async function createLocalMatchAction({ playerNames = ["Player 1", "Player 2"] } = {}) {
+export async function createLocalMatchAction({ playerNames = ["Player 1", "Player 2"], variant = "classic" } = {}) {
   try {
     const user = await requireUser();
-    const cleanNames = (Array.isArray(playerNames) ? playerNames : ["Player 1", "Player 2"])
+    const cleanVariant = ["classic", "rush", "team2v2"].includes(String(variant)) ? String(variant) : "classic";
+    const rawNames = Array.isArray(playerNames) ? playerNames : ["Player 1", "Player 2"];
+    const targetNames =
+      cleanVariant === "team2v2"
+        ? [rawNames[0] || "Player 1", rawNames[1] || "Player 2", rawNames[2] || "Player 3", rawNames[3] || "Player 4"]
+        : rawNames;
+    const cleanNames = targetNames
       .slice(0, 4)
       .map((n, i) => sanitizeText(String(n || ""), 18) || `Player ${i + 1}`);
 
@@ -126,6 +135,7 @@ export async function createLocalMatchAction({ playerNames = ["Player 1", "Playe
     const gameState = createInitialGameState(players, {
       matchId,
       mode: "local",
+      variant: cleanVariant,
       turnTimeoutMs: 0,
     });
 
@@ -135,6 +145,7 @@ export async function createLocalMatchAction({ playerNames = ["Player 1", "Playe
       matchId,
       roomCode: null,
       mode: "local",
+      variant: gameState.variant,
       status: "active",
       ownerUserId: user.id,
       players: gameState.players.map((p) => ({

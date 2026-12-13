@@ -69,6 +69,8 @@ export default async function GameRoomPage({ params }) {
   const serializableMatch = {
     matchId: matchDoc.matchId,
     roomCode: matchDoc.roomCode || null,
+    tournamentId: matchDoc.tournamentId || null,
+    rematchMatchId: matchDoc.rematchMatchId || null,
     mode: matchDoc.mode,
     status: matchDoc.status,
     gameState: matchDoc.gameState,

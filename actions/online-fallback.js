@@ -32,6 +32,7 @@ function sanitizeRoomDoc(doc) {
     roomCode: doc.roomCode,
     name: doc.name,
     mode: doc.mode,
+    variant: doc.variant || "classic",
     maxPlayers: doc.maxPlayers,
     status: doc.status,
     hostId: doc.hostId,
@@ -67,12 +68,13 @@ export async function listPublicRoomsAction() {
   }
 }
 
-export async function createRoomAction({ mode = "private", maxPlayers = 4, name = "" } = {}) {
+export async function createRoomAction({ mode = "private", maxPlayers = 4, name = "", variant = "classic" } = {}) {
   try {
     const user = await requireUser();
     const db = await getDb();
     const cleanMode = mode === "online" ? "online" : "private";
-    const clampedMax = [2, 3, 4].includes(Number(maxPlayers)) ? Number(maxPlayers) : 4;
+    const cleanVariant = ["classic", "rush", "team2v2"].includes(String(variant)) ? String(variant) : "classic";
+    const clampedMax = cleanVariant === "team2v2" ? 4 : [2, 3, 4].includes(Number(maxPlayers)) ? Number(maxPlayers) : 4;
     const colors = getSeatColors(clampedMax);
 
     let roomCode = genRoomCode();
@@ -86,6 +88,7 @@ export async function createRoomAction({ mode = "private", maxPlayers = 4, name 
       roomCode,
       name: sanitizeText(name, 40) || `${user.username}'s Royal Table`,
       mode: cleanMode,
+      variant: cleanVariant,
       maxPlayers: clampedMax,
       status: "waiting",
       hostId: user.id,
@@ -267,6 +270,7 @@ export async function startRoomMatchAction(roomCodeRaw) {
     const gameState = createInitialGameState(ordered, {
       matchId,
       mode: room.mode,
+      variant: room.variant || "classic",
       turnTimeoutMs: 0,
     });
 
@@ -276,6 +280,7 @@ export async function startRoomMatchAction(roomCodeRaw) {
       roomId: String(room._id),
       roomCode: code,
       mode: room.mode,
+      variant: gameState.variant,
       status: "active",
       players: gameState.players.map((p) => ({
         userId: p.userId,
@@ -416,7 +421,13 @@ export async function fetchLiveMatchStateAction(matchId) {
     const isPart =
       doc.players.some((p) => String(p.userId) === user.id) || doc.ownerUserId === user.id;
     if (!isPart) return { ok: false, error: "Unauthorized." };
-    return { ok: true, state: doc.gameState, chatMessages: doc.chatMessages || [] };
+    return {
+      ok: true,
+      state: doc.gameState,
+      chatMessages: doc.chatMessages || [],
+      recentReactions: doc.recentReactions || [],
+      rematchMatchId: doc.rematchMatchId || null,
+    };
   } catch (err) {
     return { ok: false, error: err.message };
   }

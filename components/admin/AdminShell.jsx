@@ -19,6 +19,7 @@ import {
   Settings,
   Shield,
   ShoppingBag,
+  Trophy,
   Users,
   X,
 } from "lucide-react";
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard:view" },
   { href: "/admin/matches/live", label: "Live Spectator", icon: Eye, perm: "matches:watch" },
   { href: "/admin/matches", label: "All Matches", icon: Gamepad2, perm: "matches:view" },
+  { href: "/admin/tournaments", label: "Tournaments", icon: Trophy, perm: "matches:moderate" },
   { href: "/admin/test-rooms", label: "Test Rooms", icon: FlaskConical, perm: "test_rooms:manage" },
   { href: "/admin/dice-testing", label: "Dice Testing", icon: Dices, perm: "dice_testing:manage" },
   { href: "/admin/users", label: "Users", icon: Users, perm: "users:view" },

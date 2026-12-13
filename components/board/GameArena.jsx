@@ -13,6 +13,8 @@ import {
   Mic,
   MicOff,
   Minimize2,
+  RotateCcw,
+  Smile,
   Trophy,
   Volume2,
   VolumeX,
@@ -35,8 +37,18 @@ import {
   fetchLiveMatchStateAction,
   forfeitMatchServerAction,
 } from "@/actions/online-fallback";
+import { requestRematchAction, sendMatchReactionAction } from "@/actions/features";
 
-function CornerPlayerPill({ player, color, isTurn, isSpeaking = false, align = "left" }) {
+const REACTION_EMOJIS = ["😂", "🔥", "👑", "👏", "🍅", "😱", "🎲", "❤️"];
+
+function CornerPlayerPill({
+  player,
+  color,
+  isTurn,
+  isSpeaking = false,
+  targetTokens = 4,
+  align = "left",
+}) {
   const theme = COLOR_THEMES[color] || COLOR_THEMES.red;
   if (!player) {
     return (
@@ -71,11 +83,16 @@ function CornerPlayerPill({ player, color, isTurn, isSpeaking = false, align = "
             style={{ backgroundColor: theme.hex }}
           />
           <span className="truncate">{player.username}</span>
+          {player.team && (
+            <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-gold-500/20 text-gold-300 shrink-0">
+              T{player.team}
+            </span>
+          )}
           {player.isBot && <Bot className="w-3 h-3 text-cyan-300 shrink-0" />}
           {isSpeaking && <Mic className="w-3 h-3 text-emerald-400 animate-pulse shrink-0" />}
         </p>
         <p className="text-[11px] text-slate-300 font-semibold">
-          🏠 {player.finishedCount}/4 • ⚔️ {player.captures}
+          🏠 {player.finishedCount}/{targetTokens} • ⚔️ {player.captures}
         </p>
       </div>
     </div>
@@ -109,10 +126,29 @@ export default function GameArena({ initialMatch, currentUser }) {
   const [reportTarget, setReportTarget] = useState("");
   const [reportReason, setReportReason] = useState("");
   const [reportStatus, setReportStatus] = useState("");
+  const [reactionsOpen, setReactionsOpen] = useState(false);
+  const [floatingReactions, setFloatingReactions] = useState([]);
+  const [rematchBusy, setRematchBusy] = useState(false);
+  const [rematchOffer, setRematchOffer] = useState(
+    initialMatch.rematchMatchId ? { newMatchId: initialMatch.rematchMatchId, requestedBy: "Opponent" } : null
+  );
 
   const socketRef = useRef(null);
   const commsControlsRef = useRef(null);
   const botBusyRef = useRef(false);
+  const seenReactionIdsRef = useRef(new Set());
+
+  const spawnFloatingReaction = useCallback((reaction) => {
+    if (!reaction?.id || seenReactionIdsRef.current.has(reaction.id)) return;
+    seenReactionIdsRef.current.add(reaction.id);
+    const leftPct = 20 + Math.floor(Math.random() * 60);
+    const item = { ...reaction, leftPct };
+    setFloatingReactions((prev) => [...prev.slice(-8), item]);
+    soundManager.play("safe");
+    setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((r) => r.id !== reaction.id));
+    }, 2500);
+  }, []);
 
   useEffect(() => {
     setSoundOn(soundManager.getPrefs().soundEnabled);
@@ -165,12 +201,23 @@ export default function GameArena({ initialMatch, currentUser }) {
       }
     });
 
+    socket.on("match:reaction_burst", (reaction) => {
+      spawnFloatingReaction(reaction);
+    });
+
+    socket.on("match:rematch_ready", ({ newMatchId, requestedBy }) => {
+      if (newMatchId) {
+        soundManager.play("safe");
+        setRematchOffer({ newMatchId, requestedBy: requestedBy || "Opponent" });
+      }
+    });
+
     return () => {
       clearTimeout(fallbackTimer);
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [isRealtimeMode, matchId]);
+  }, [isRealtimeMode, matchId, spawnFloatingReaction]);
 
   // Serverless Cloud Polling Fallback for Online/Private matches on Vercel
   useEffect(() => {
@@ -179,10 +226,23 @@ export default function GameArena({ initialMatch, currentUser }) {
       const res = await fetchLiveMatchStateAction(matchId);
       if (res?.ok && res.state) {
         setGameState((prev) => (res.state.moveSeq >= (prev?.moveSeq || 0) ? res.state : prev));
+        if (Array.isArray(res.recentReactions)) {
+          const cutoff = Date.now() - 8000;
+          for (const r of res.recentReactions) {
+            if (r.timestamp >= cutoff) spawnFloatingReaction(r);
+          }
+        }
+        if (res.rematchMatchId) {
+          setRematchOffer((prev) =>
+            prev?.newMatchId === res.rematchMatchId
+              ? prev
+              : { newMatchId: res.rematchMatchId, requestedBy: "Opponent" }
+          );
+        }
       }
     }, 1500);
     return () => clearInterval(id);
-  }, [isRealtimeMode, socketConnected, cloudPolling, matchId]);
+  }, [isRealtimeMode, socketConnected, cloudPolling, matchId, spawnFloatingReaction]);
 
   // Countdown Timer Display
   useEffect(() => {
@@ -332,6 +392,42 @@ export default function GameArena({ initialMatch, currentUser }) {
     }
   }
 
+  async function handleSendReaction(emoji) {
+    setReactionsOpen(false);
+    const localReaction = {
+      id: `loc_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      userId: currentUser.id,
+      username: currentUser.username,
+      emoji,
+      timestamp: Date.now(),
+    };
+    if (!isRealtimeMode) {
+      spawnFloatingReaction(localReaction);
+      return;
+    }
+    if (socketConnected && socketRef.current) {
+      socketRef.current.emit("match:reaction", { matchId, emoji }, (res) => {
+        if (res?.ok && res.reaction) spawnFloatingReaction(res.reaction);
+      });
+      return;
+    }
+    spawnFloatingReaction(localReaction);
+    await sendMatchReactionAction({ matchId, emoji });
+  }
+
+  async function handleRematch() {
+    if (rematchBusy) return;
+    soundManager.play("click");
+    setRematchBusy(true);
+    const res = await requestRematchAction(matchId);
+    setRematchBusy(false);
+    if (res?.ok && res.matchId) {
+      router.push(`/game/${res.matchId}`);
+    } else if (res?.error) {
+      setErrorMsg(res.error);
+    }
+  }
+
   async function handleForfeit() {
     if (!window.confirm("Forfeit and leave this match?")) return;
     if (isRealtimeMode && socketConnected && socketRef.current) {
@@ -397,6 +493,16 @@ export default function GameArena({ initialMatch, currentUser }) {
                       ? `Room ${initialMatch.roomCode || ""}`
                       : "Online Royal"}
               </span>
+              {gameState.variant === "rush" && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-black shrink-0">
+                  ⚡ Rush
+                </span>
+              )}
+              {gameState.variant === "team2v2" && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 font-black shrink-0">
+                  🤝 2v2
+                </span>
+              )}
               {isRealtimeMode && (
                 <span
                   className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-bold shrink-0 ${
@@ -524,7 +630,25 @@ export default function GameArena({ initialMatch, currentUser }) {
       {/* LUDO KING-STYLE FULL-SCREEN ARENA */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-1 sm:px-4 py-1.5 sm:py-3 flex flex-col lg:grid lg:grid-cols-[1fr_360px] lg:gap-6 items-center justify-between lg:justify-center">
         {/* Board Column (With Ludo King Top/Bottom Corner Player Bars on Mobile) */}
-        <div className="w-full flex flex-col items-center justify-center gap-1.5">
+        <div className="relative w-full flex flex-col items-center justify-center gap-1.5">
+          {/* Animated Flying Reactions Layer (Zero click interference) */}
+          <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+            {floatingReactions.map((r) => (
+              <div
+                key={r.id}
+                className="animate-royal-reaction absolute bottom-28 flex flex-col items-center gap-0.5"
+                style={{ left: `${r.leftPct}%` }}
+              >
+                <span className="text-4xl sm:text-5xl drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]">
+                  {r.emoji}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-royal-950/90 border border-gold-400/50 text-[10px] font-black text-gold-200 whitespace-nowrap">
+                  {r.username}
+                </span>
+              </div>
+            ))}
+          </div>
+
           {/* Mobile Top Corner Players: RED (Top-Left) & GREEN (Top-Right) */}
           <div className="w-full max-w-[580px] grid grid-cols-2 gap-1.5 px-0.5 lg:hidden">
             <CornerPlayerPill
@@ -532,6 +656,7 @@ export default function GameArena({ initialMatch, currentUser }) {
               color="red"
               isTurn={activePlayer?.color === "red" && gameState.status === "active"}
               isSpeaking={Boolean(byColor.red && commsStatus.speakingIds?.[String(byColor.red.userId)])}
+              targetTokens={gameState.targetTokensToWin || 4}
               align="left"
             />
             <CornerPlayerPill
@@ -539,6 +664,7 @@ export default function GameArena({ initialMatch, currentUser }) {
               color="green"
               isTurn={activePlayer?.color === "green" && gameState.status === "active"}
               isSpeaking={Boolean(byColor.green && commsStatus.speakingIds?.[String(byColor.green.userId)])}
+              targetTokens={gameState.targetTokensToWin || 4}
               align="right"
             />
           </div>
@@ -557,6 +683,7 @@ export default function GameArena({ initialMatch, currentUser }) {
               color="blue"
               isTurn={activePlayer?.color === "blue" && gameState.status === "active"}
               isSpeaking={Boolean(byColor.blue && commsStatus.speakingIds?.[String(byColor.blue.userId)])}
+              targetTokens={gameState.targetTokensToWin || 4}
               align="left"
             />
             <CornerPlayerPill
@@ -564,6 +691,7 @@ export default function GameArena({ initialMatch, currentUser }) {
               color="yellow"
               isTurn={activePlayer?.color === "yellow" && gameState.status === "active"}
               isSpeaking={Boolean(byColor.yellow && commsStatus.speakingIds?.[String(byColor.yellow.userId)])}
+              targetTokens={gameState.targetTokensToWin || 4}
               align="right"
             />
           </div>
@@ -645,6 +773,33 @@ export default function GameArena({ initialMatch, currentUser }) {
             />
           </div>
 
+          {/* Quick Live Flying Emoji Bar (Compact 1-Row Strip) */}
+          {gameState.status === "active" && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setReactionsOpen((o) => !o)}
+                className="px-2.5 py-1.5 rounded-xl bg-royal-900 border border-white/10 text-xs font-bold text-gold-300 flex items-center gap-1 shrink-0 active:scale-95 transition"
+              >
+                <Smile className="w-3.5 h-3.5" />
+                <span>React</span>
+              </button>
+              <div className="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {(reactionsOpen ? REACTION_EMOJIS : REACTION_EMOJIS.slice(0, 6)).map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => handleSendReaction(emoji)}
+                    className="w-8 h-8 rounded-xl bg-royal-900 hover:bg-royal-800 border border-white/10 flex items-center justify-center text-base shrink-0 active:scale-90 transition"
+                    aria-label={`Send ${emoji} reaction`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Desktop 4-Player Scoreboard Grid (Hidden on mobile because corner pills are right around board!) */}
           <div className="hidden lg:grid grid-cols-2 gap-2.5">
             {gameState.players.map((p, idx) => (
@@ -654,6 +809,7 @@ export default function GameArena({ initialMatch, currentUser }) {
                 color={p.color}
                 isTurn={idx === gameState.turnIndex && gameState.status === "active"}
                 isSpeaking={Boolean(commsStatus.speakingIds?.[String(p.userId)])}
+                targetTokens={gameState.targetTokensToWin || 4}
               />
             ))}
           </div>
@@ -699,12 +855,26 @@ export default function GameArena({ initialMatch, currentUser }) {
             </div>
             <div>
               <p className="text-xs uppercase tracking-widest text-gold-300 font-bold">
-                Royal Match Complete
+                {gameState.winningTeam
+                  ? `2v2 Team ${gameState.winningTeam} Victory`
+                  : "Royal Match Complete"}
               </p>
               <h2 className="text-2xl font-black text-white mt-1">
-                {gameState.rankings?.[0]?.username || "Champion"} Wins!
+                {gameState.winningTeam
+                  ? `Team ${gameState.winningTeam} Wins!`
+                  : `${gameState.rankings?.[0]?.username || "Champion"} Wins!`}
               </h2>
             </div>
+
+            {rematchOffer && (
+              <button
+                type="button"
+                onClick={() => router.push(`/game/${rematchOffer.newMatchId}`)}
+                className="w-full py-2.5 px-4 rounded-xl bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 font-extrabold text-xs animate-pulse"
+              >
+                🔥 {rematchOffer.requestedBy} started a Rematch — Tap to Join!
+              </button>
+            )}
 
             <div className="space-y-2 text-left">
               {(gameState.rankings || []).map((r) => (
@@ -720,9 +890,11 @@ export default function GameArena({ initialMatch, currentUser }) {
                     <span className="w-6 text-center font-black text-gold-300">#{r.rank}</span>
                     <AvatarBadge avatar={r.avatar} size="xs" />
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-white truncate">{r.username}</p>
+                      <p className="text-sm font-bold text-white truncate">
+                        {r.username} {r.team ? `(Team ${r.team})` : ""}
+                      </p>
                       <p className="text-xs text-slate-300">
-                        🏠 {r.tokensHome}/4 Home • ⚔️ {r.captures} Captures
+                        🏠 {r.tokensHome}/{gameState.targetTokensToWin || 4} Home • ⚔️ {r.captures} Captures
                       </p>
                     </div>
                   </div>
@@ -731,21 +903,44 @@ export default function GameArena({ initialMatch, currentUser }) {
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => router.push("/")}
-                className="py-3.5 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 font-bold text-sm"
-              >
-                Home Screen
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push(isRealtimeMode ? "/lobby" : "/leaderboard")}
-                className="py-3.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-sm shadow-gold"
-              >
-                {isRealtimeMode ? "Play Again" : "Leaderboard"}
-              </button>
+            <div className="space-y-2.5 pt-1">
+              {initialMatch.tournamentId ? (
+                <button
+                  type="button"
+                  onClick={() => router.push("/tournaments")}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-sm shadow-gold flex items-center justify-center gap-2"
+                >
+                  <Trophy className="w-4 h-4" />
+                  View Tournament Bracket
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={rematchBusy}
+                  onClick={handleRematch}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 disabled:opacity-60 text-royal-950 font-black text-sm shadow-gold flex items-center justify-center gap-2 active:scale-95 transition"
+                >
+                  <RotateCcw className={`w-4 h-4 ${rematchBusy ? "animate-spin" : ""}`} />
+                  {rematchBusy ? "Creating Rematch..." : "1-Tap Rematch"}
+                </button>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => router.push("/")}
+                  className="py-3 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 font-bold text-xs sm:text-sm"
+                >
+                  Home Screen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push(isRealtimeMode ? "/lobby" : "/leaderboard")}
+                  className="py-3 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 font-bold text-xs sm:text-sm text-gold-300"
+                >
+                  {isRealtimeMode ? "Multiplayer Lobby" : "Leaderboard"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

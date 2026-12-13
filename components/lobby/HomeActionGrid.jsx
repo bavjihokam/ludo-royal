@@ -31,7 +31,9 @@ export default function HomeActionGrid({ user }) {
   const [localModal, setLocalModal] = useState(false);
   const [botCount, setBotCount] = useState(1);
   const [difficulty, setDifficulty] = useState("medium");
+  const [aiVariant, setAiVariant] = useState("classic");
   const [localCount, setLocalCount] = useState(2);
+  const [localVariant, setLocalVariant] = useState("classic");
   const [localNames, setLocalNames] = useState([
     user?.username || "Player 1",
     "Player 2",
@@ -61,7 +63,11 @@ export default function HomeActionGrid({ user }) {
       setLoading(false);
       return;
     }
-    const res = await createAIMatchAction({ botCount, difficulty });
+    const res = await createAIMatchAction({
+      botCount: aiVariant === "team2v2" ? 3 : botCount,
+      difficulty,
+      variant: aiVariant,
+    });
     setLoading(false);
     if (res.ok && res.matchId) {
       router.push(`/game/${res.matchId}`);
@@ -80,7 +86,8 @@ export default function HomeActionGrid({ user }) {
       return;
     }
     const res = await createLocalMatchAction({
-      playerNames: localNames.slice(0, localCount),
+      playerNames: localNames.slice(0, localVariant === "team2v2" ? 4 : localCount),
+      variant: localVariant,
     });
     setLoading(false);
     if (res.ok && res.matchId) {
@@ -252,6 +259,53 @@ export default function HomeActionGrid({ user }) {
         </div>
       </section>
 
+      {/* Featured Arena Shortcuts: Tournaments & Daily Spin Wheel */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Link
+          href="/tournaments"
+          onClick={() => soundManager.play("click")}
+          className="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-amber-600/25 via-royal-900 to-royal-900 border border-gold-400/45 flex items-center justify-between gap-3 active:scale-[0.98] transition shadow-royal"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-gold-400 to-amber-600 text-royal-950 flex items-center justify-center shrink-0 shadow-gold">
+              <Trophy className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] uppercase tracking-widest font-black text-gold-300">
+                NEW • Knockout Cup
+              </span>
+              <h3 className="text-base font-black text-white truncate">Royal Tournaments</h3>
+              <p className="text-xs text-slate-300 truncate">4P & 8P Brackets • Win Demo Coin Prizes</p>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-gold-500 text-royal-950 font-black text-xs shrink-0">
+            Enter
+          </span>
+        </Link>
+
+        <Link
+          href="/rewards"
+          onClick={() => soundManager.play("click")}
+          className="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-purple-600/25 via-royal-900 to-royal-900 border border-purple-400/45 flex items-center justify-between gap-3 active:scale-[0.98] transition shadow-royal"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-400 to-fuchsia-600 text-white flex items-center justify-center shrink-0">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] uppercase tracking-widest font-black text-purple-300">
+                FREE DAILY SPIN
+              </span>
+              <h3 className="text-base font-black text-white truncate">Royal Spin Wheel</h3>
+              <p className="text-xs text-slate-300 truncate">Spin Daily • Up to 1,000 Coins + XP</p>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-purple-500 text-white font-black text-xs shrink-0">
+            Spin
+          </span>
+        </Link>
+      </section>
+
       {/* Secondary Hub Tiles (Rewards, Store, Wallets, Leaderboard, Profile, History, Settings) */}
       <section className="space-y-3">
         <h2 className="text-sm uppercase tracking-wider font-extrabold text-gold-300">
@@ -367,25 +421,57 @@ export default function HomeActionGrid({ user }) {
 
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                AI Opponents
+                Game Rules Mode
               </label>
               <div className="grid grid-cols-3 gap-2">
-                {[1, 2, 3].map((n) => (
+                {[
+                  { id: "classic", label: "Classic", desc: "4 Tokens" },
+                  { id: "rush", label: "⚡ Rush", desc: "Fast 2 Tokens" },
+                  { id: "team2v2", label: "🤝 2v2", desc: "Team Up" },
+                ].map((v) => (
                   <button
-                    key={n}
+                    key={v.id}
                     type="button"
-                    onClick={() => setBotCount(n)}
-                    className={`py-2.5 rounded-xl font-bold text-sm border transition ${
-                      botCount === n
-                        ? "bg-gold-500/20 border-gold-400 text-gold-300"
+                    onClick={() => {
+                      setAiVariant(v.id);
+                      if (v.id === "team2v2") setBotCount(3);
+                    }}
+                    className={`py-2 px-2 rounded-xl border text-center transition ${
+                      aiVariant === v.id
+                        ? "bg-gold-500/20 border-gold-400 text-gold-200"
                         : "bg-royal-800 border-white/10 text-slate-300"
                     }`}
                   >
-                    {n + 1} Players
+                    <span className="block text-xs font-extrabold">{v.label}</span>
+                    <span className="block text-[10px] text-slate-400">{v.desc}</span>
                   </button>
                 ))}
               </div>
             </div>
+
+            {aiVariant !== "team2v2" && (
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  AI Opponents
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[1, 2, 3].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setBotCount(n)}
+                      className={`py-2.5 rounded-xl font-bold text-sm border transition ${
+                        botCount === n
+                          ? "bg-gold-500/20 border-gold-400 text-gold-300"
+                          : "bg-royal-800 border-white/10 text-slate-300"
+                      }`}
+                    >
+                      {n + 1} Players
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
@@ -446,25 +532,57 @@ export default function HomeActionGrid({ user }) {
 
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                Number of Players
+                Game Rules Mode
               </label>
               <div className="grid grid-cols-3 gap-2">
-                {[2, 3, 4].map((n) => (
+                {[
+                  { id: "classic", label: "Classic", desc: "4 Tokens" },
+                  { id: "rush", label: "⚡ Rush", desc: "Fast 2 Tokens" },
+                  { id: "team2v2", label: "🤝 2v2", desc: "Red+Yel vs Grn+Blu" },
+                ].map((v) => (
                   <button
-                    key={n}
+                    key={v.id}
                     type="button"
-                    onClick={() => setLocalCount(n)}
-                    className={`py-2.5 rounded-xl font-bold text-sm border transition ${
-                      localCount === n
+                    onClick={() => {
+                      setLocalVariant(v.id);
+                      if (v.id === "team2v2") setLocalCount(4);
+                    }}
+                    className={`py-2 px-1.5 rounded-xl border text-center transition ${
+                      localVariant === v.id
                         ? "bg-cyan-500/20 border-cyan-400 text-cyan-200"
                         : "bg-royal-800 border-white/10 text-slate-300"
                     }`}
                   >
-                    {n} Players
+                    <span className="block text-xs font-extrabold">{v.label}</span>
+                    <span className="block text-[9px] text-slate-400 truncate">{v.desc}</span>
                   </button>
                 ))}
               </div>
             </div>
+
+            {localVariant !== "team2v2" && (
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  Number of Players
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[2, 3, 4].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setLocalCount(n)}
+                      className={`py-2.5 rounded-xl font-bold text-sm border transition ${
+                        localCount === n
+                          ? "bg-cyan-500/20 border-cyan-400 text-cyan-200"
+                          : "bg-royal-800 border-white/10 text-slate-300"
+                      }`}
+                    >
+                      {n} Players
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300">

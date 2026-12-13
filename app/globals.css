@@ -42,3 +42,26 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes royalFloatReaction {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.45);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1.18);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -95px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -145px) scale(0.9);
+  }
+}
+
+.animate-royal-reaction {
+  animation: royalFloatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

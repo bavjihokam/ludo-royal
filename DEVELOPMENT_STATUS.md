@@ -39,6 +39,14 @@
   - Available in both Live Matches (`GameArena`) and Waiting Room Lobby (`LobbyClient`) via compact floating/header controls.
   - Real-time peer-to-peer WebRTC voice audio with mic mute/unmute, speaker mute, per-player mute, speaking pulse indicator on player pills, and dual signaling (Socket.IO + MongoDB TTL `rtc_signals`/`rtc_presence` fallback for Vercel serverless).
   - Persistent live text chat + quick emoji phrases + unread badge + non-intrusive toast notification.
+- [x] **Engagement & Competitive Expansion Pack (6 Modules):**
+  1. **Animated Flying Board Reactions** (`GameArena.jsx`, `server/socket.js`, `actions/features.js`) — live floating emoji bursts over the board in both Socket.IO & serverless modes.
+  2. **Rush Mode (2-Token Fast Ludo) & 2v2 Team Up Mode** (`lib/game-engine.js`, `lib/ai-player.js`, `HomeActionGrid.jsx`, `LobbyClient.jsx`) — teammate capture protection, team shared victory, and fast 1-token-out / 2-token-win Rush matches.
+  3. **Daily Royal Spin Wheel** (`lib/spin-service.js`, `components/rewards/RoyalSpinWheel.jsx`) — 8-slice SVG wheel using `crypto.randomInt` + MongoDB unique daily spin guard.
+  4. **1-Tap Rematch, WhatsApp Room Share & Enhanced Android Haptics** (`actions/features.js`, `LobbyClient.jsx`, `GameArena.jsx`, `lib/sound.js`).
+  5. **Player XP, Levels & 8 Achievement Badges** (`lib/progression.js`, `lib/leaderboard-service.js`, `app/profile/page.js`).
+  6. **Royal Knockout Tournaments** (`lib/tournament-service.js`, `app/tournaments/page.js`, `app/admin/tournaments/page.js`) — 4P/8P live knockout brackets with automatic advancement, bot fill, Demo Coin prize pools & Admin Cup management.
+- [x] **Native Android APK Wrapper (`android-app/`):** Pure Java Android WebView APK (`LudoRoyal.apk`) with `RECORD_AUDIO` + WebRTC `onPermissionRequest` grant and Android 7–15 IME `WindowInsets` keyboard resize.
 
 ---
 

@@ -47,6 +47,7 @@ export default function LobbyClient({ user, friends = [] }) {
   const [activeRoom, setActiveRoom] = useState(null);
   const [roomCodeInput, setRoomCodeInput] = useState(joinCodeParam.toUpperCase());
   const [createMaxPlayers, setCreateMaxPlayers] = useState(4);
+  const [createVariant, setCreateVariant] = useState("classic");
   const [createRoomName, setCreateRoomName] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -213,7 +214,12 @@ export default function LobbyClient({ user, friends = [] }) {
     if (connected && socketRef.current) {
       socketRef.current.emit(
         "room:create",
-        { mode, maxPlayers: createMaxPlayers, name: createRoomName },
+        {
+          mode,
+          maxPlayers: createVariant === "team2v2" ? 4 : createMaxPlayers,
+          name: createRoomName,
+          variant: createVariant,
+        },
         (res) => {
           if (!res?.ok) {
             setErrorMsg(res?.error || "Could not create room.");
@@ -226,8 +232,9 @@ export default function LobbyClient({ user, friends = [] }) {
     }
     const res = await createRoomAction({
       mode,
-      maxPlayers: createMaxPlayers,
+      maxPlayers: createVariant === "team2v2" ? 4 : createMaxPlayers,
       name: createRoomName,
+      variant: createVariant,
     });
     if (res?.ok && res.room) setActiveRoom(res.room);
     else setErrorMsg(res?.error || "Could not create room.");
@@ -377,6 +384,20 @@ export default function LobbyClient({ user, friends = [] }) {
     copyInviteLink();
   }
 
+  function shareWhatsAppInvite() {
+    if (!activeRoom) return;
+    soundManager.play("click");
+    const shareUrl = `${window.location.origin}/lobby?tab=private&code=${activeRoom.roomCode}`;
+    const modeLabel =
+      activeRoom.variant === "rush"
+        ? "Rush (2 Tokens)"
+        : activeRoom.variant === "team2v2"
+          ? "2v2 Team Up"
+          : "Classic";
+    const text = `👑 Join my LUDO ROYAL (${modeLabel}) match!\nRoom Code: ${activeRoom.roomCode}\nJoin Link: ${shareUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  }
+
   const isHost = activeRoom && String(activeRoom.hostId) === String(user.id);
 
   return (
@@ -444,7 +465,12 @@ export default function LobbyClient({ user, friends = [] }) {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div>
               <span className="text-[11px] uppercase tracking-widest font-bold text-gold-300">
-                {activeRoom.mode === "private" ? "Private Royal Room" : "Public Online Room"}
+                {activeRoom.mode === "private" ? "Private Royal Room" : "Public Online Room"} •{" "}
+                {activeRoom.variant === "rush"
+                  ? "⚡ Rush (2 Tokens)"
+                  : activeRoom.variant === "team2v2"
+                    ? "🤝 2v2 Team Up"
+                    : "Classic Ludo"}
               </span>
               <h2 className="text-xl font-black text-white">{activeRoom.name}</h2>
             </div>
@@ -471,6 +497,14 @@ export default function LobbyClient({ user, friends = [] }) {
                 title="Share Invite"
               >
                 <Share2 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={shareWhatsAppInvite}
+                className="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs active:scale-95 transition"
+                title="Share on WhatsApp"
+              >
+                WhatsApp
               </button>
             </div>
           </div>
@@ -789,24 +823,52 @@ export default function LobbyClient({ user, friends = [] }) {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-300 block">Table Size</label>
+                  <label className="text-xs font-bold text-slate-300 block">Game Rules Mode</label>
                   <div className="grid grid-cols-3 gap-2">
-                    {[2, 3, 4].map((n) => (
+                    {[
+                      { id: "classic", label: "Classic" },
+                      { id: "rush", label: "⚡ Rush (2)" },
+                      { id: "team2v2", label: "🤝 2v2 Team" },
+                    ].map((v) => (
                       <button
-                        key={n}
+                        key={v.id}
                         type="button"
-                        onClick={() => setCreateMaxPlayers(n)}
+                        onClick={() => {
+                          setCreateVariant(v.id);
+                          if (v.id === "team2v2") setCreateMaxPlayers(4);
+                        }}
                         className={`py-2 rounded-xl text-xs font-extrabold border ${
-                          createMaxPlayers === n
-                            ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
+                          createVariant === v.id
+                            ? "bg-gold-500/20 border-gold-400 text-gold-200"
                             : "bg-royal-800 border-white/10 text-slate-300"
                         }`}
                       >
-                        {n} Players
+                        {v.label}
                       </button>
                     ))}
                   </div>
                 </div>
+                {createVariant !== "team2v2" && (
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-300 block">Table Size</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[2, 3, 4].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setCreateMaxPlayers(n)}
+                          className={`py-2 rounded-xl text-xs font-extrabold border ${
+                            createMaxPlayers === n
+                              ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
+                              : "bg-royal-800 border-white/10 text-slate-300"
+                          }`}
+                        >
+                          {n} Players
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => handleCreateRoom("private")}

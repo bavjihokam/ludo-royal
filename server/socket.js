@@ -761,7 +761,7 @@ function attachSocketServer(httpServer) {
     });
 
     // ---------- Private & Public Rooms ----------
-    socket.on("room:create", async ({ mode = "private", maxPlayers = 4, name = "" } = {}, cb) => {
+    socket.on("room:create", async ({ mode = "private", maxPlayers = 4, name = "", variant = "classic" } = {}, cb) => {
       const rl = checkRateLimit(`room_create:${user.userId}`, 12, 60_000);
       if (!rl.ok) return cb?.({ ok: false, error: "Rate limit exceeded. Wait a moment." });
 
@@ -772,6 +772,7 @@ function attachSocketServer(httpServer) {
           mode: cleanMode,
           maxPlayers,
           name: sanitizeText(name, 40),
+          variant,
         });
         socket.join(`room:${room.roomCode}`);
         socket.currentRoomCode = room.roomCode;
@@ -1115,6 +1116,26 @@ function attachSocketServer(httpServer) {
         // Non-fatal persistence
       }
       cb?.({ ok: true, msg: chatMsg });
+    });
+
+    socket.on("match:reaction", async ({ matchId, emoji, targetUsername = "" } = {}, cb) => {
+      const rl = checkRateLimit(`react:${user.userId}`, 15, 15_000);
+      if (!rl.ok) return cb?.({ ok: false, error: "Slow down with reactions!" });
+
+      const allowed = new Set(["😂", "🔥", "👑", "👏", "🍅", "😱", "🎲", "❤️"]);
+      if (!allowed.has(String(emoji))) return cb?.({ ok: false, error: "Invalid emoji." });
+
+      const reaction = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        userId: String(user.userId),
+        username: user.username,
+        emoji: String(emoji),
+        targetUsername: sanitizeText(targetUsername, 24) || "",
+        timestamp: Date.now(),
+      };
+      io.to(`match:${matchId}`).emit("match:reaction_burst", reaction);
+      io.to(`spectator:${matchId}`).emit("match:reaction_burst", reaction);
+      cb?.({ ok: true, reaction });
     });
 
     socket.on("room:chat", async ({ roomCode, message } = {}, cb) => {
