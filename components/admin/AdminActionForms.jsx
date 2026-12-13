@@ -16,11 +16,13 @@ import {
   Undo2,
 } from "lucide-react";
 import {
+  approveUtrOrderAdminAction,
   broadcastAnnouncementAction,
   createAdminUserAction,
   createStoreProductAdminAction,
   createTestRoomAdminAction,
   refundOrderAdminAction,
+  rejectUtrOrderAdminAction,
   resetTestMatchAdminAction,
   restoreUserAdminAction,
   suspendUserAdminAction,
@@ -257,11 +259,31 @@ export function AdminTestRoomsClient({ testRooms = [] }) {
   );
 }
 
-// 3. Admin Payments & Refunds Client
+// 3. Admin Payments, UTR Approvals & Refunds Client
 export function AdminPaymentsClient({ orders = [], canRefund = false }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState(null);
   const [msg, setMsg] = useState("");
+
+  async function handleApprove(orderId, utrNumber) {
+    if (!window.confirm(`Approve payment ${orderId}${utrNumber ? ` (UTR: ${utrNumber})` : ""}?`))
+      return;
+    setBusyId(orderId);
+    const res = await approveUtrOrderAdminAction(orderId);
+    setBusyId(null);
+    setMsg(res.ok ? `Approved & verified ${orderId}! Item unlocked.` : res.error);
+    router.refresh();
+  }
+
+  async function handleReject(orderId) {
+    const reason = window.prompt(`Reason for rejecting ${orderId}:`, "UTR not received in bank");
+    if (!reason) return;
+    setBusyId(orderId);
+    const res = await rejectUtrOrderAdminAction(orderId, reason);
+    setBusyId(null);
+    setMsg(res.ok ? `Rejected order ${orderId}.` : res.error);
+    router.refresh();
+  }
 
   async function handleRefund(orderId) {
     const reason = window.prompt(`Enter refund reason for order ${orderId}:`, "Customer request");
@@ -287,9 +309,10 @@ export function AdminPaymentsClient({ orders = [], canRefund = false }) {
               <th className="py-3 px-4">Order ID</th>
               <th className="py-3 px-4">Player</th>
               <th className="py-3 px-4">Product</th>
+              <th className="py-3 px-4">UTR / Ref</th>
               <th className="py-3 px-4">Amount</th>
               <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">Refund</th>
+              <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
@@ -298,23 +321,47 @@ export function AdminPaymentsClient({ orders = [], canRefund = false }) {
                 <td className="py-3 px-4 font-mono text-gold-300">{o.orderId}</td>
                 <td className="py-3 px-4 text-white font-bold">{o.username}</td>
                 <td className="py-3 px-4 text-slate-300">{o.productName}</td>
+                <td className="py-3 px-4 font-mono text-sky-300">{o.utrNumber || "—"}</td>
                 <td className="py-3 px-4 font-black text-white">₹{o.amountInr}</td>
                 <td className="py-3 px-4 uppercase font-black">
                   <span
                     className={
                       o.status === "verified"
                         ? "text-emerald-300"
-                        : o.status === "refunded"
-                          ? "text-amber-300"
-                          : o.status === "failed"
-                            ? "text-red-400"
-                            : "text-slate-400"
+                        : o.status === "utr_submitted"
+                          ? "text-sky-300"
+                          : o.status === "refunded"
+                            ? "text-amber-300"
+                            : o.status === "failed"
+                              ? "text-red-400"
+                              : "text-slate-400"
                     }
                   >
-                    {o.status}
+                    {o.status.replace("_", " ")}
                   </span>
                 </td>
-                <td className="py-3 px-4 text-right">
+                <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                  {canRefund && ["pending", "utr_submitted"].includes(o.status) && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyId === o.orderId}
+                        onClick={() => handleApprove(o.orderId, o.utrNumber)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500 text-royal-950 font-black inline-flex items-center gap-1"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === o.orderId}
+                        onClick={() => handleReject(o.orderId)}
+                        className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 font-bold"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
                   {canRefund && o.status === "verified" && (
                     <button
                       type="button"
@@ -731,10 +778,11 @@ export function AdminSettingsClient({ settings }) {
             <label className="text-xs font-bold text-slate-300">UPI Payment Provider</label>
             <select
               name="paymentProvider"
-              defaultValue={settings.paymentProvider || "upi_sandbox"}
+              defaultValue={settings.paymentProvider || "upi_direct"}
               className="w-full rounded-xl bg-royal-950 border border-white/15 px-3 py-2.5 text-xs text-white"
             >
-              <option value="upi_sandbox">UPI Sandbox (Test Verified Webhook)</option>
+              <option value="upi_direct">Direct UPI (Scannable QR + Copy ID + 12-Digit UTR Approval)</option>
+              <option value="upi_sandbox">UPI Sandbox (QR + UTR + Instant Webhook Test)</option>
               <option value="razorpay">Razorpay UPI (Requires Env Keys)</option>
               <option value="cashfree">Cashfree UPI (Requires Env Keys)</option>
             </select>

@@ -2,11 +2,22 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, ExternalLink, QrCode, ShieldCheck, ShoppingBag, Sparkles, XCircle } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  QrCode,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
 import {
   checkPaymentOrderStatusAction,
   createStoreUpiOrderAction,
   equipCosmeticAction,
+  submitOrderUtrAction,
   unequipCosmeticAction,
   verifySandboxUpiPaymentAction,
 } from "@/actions/store";
@@ -27,6 +38,8 @@ export default function StoreClient({ products, inventory, user }) {
   const router = useRouter();
   const [cat, setCat] = useState("all");
   const [activeOrder, setActiveOrder] = useState(null);
+  const [utrInput, setUtrInput] = useState("");
+  const [vpaCopied, setVpaCopied] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [msg, setMsg] = useState({ type: "", text: "" });
 
@@ -41,8 +54,40 @@ export default function StoreClient({ products, inventory, user }) {
     setBusyId(null);
     if (res.ok && res.order) {
       setActiveOrder(res.order);
+      setUtrInput("");
+      setVpaCopied(false);
     } else {
       setMsg({ type: "err", text: res.error || "Could not create UPI order." });
+    }
+  }
+
+  async function handleCopyVpa() {
+    if (!activeOrder?.upiVpa) return;
+    try {
+      await navigator.clipboard.writeText(activeOrder.upiVpa);
+      setVpaCopied(true);
+      setTimeout(() => setVpaCopied(false), 2000);
+    } catch {
+      // Ignore
+    }
+  }
+
+  async function handleSubmitUtr(e) {
+    e.preventDefault();
+    if (!activeOrder) return;
+    setBusyId("utr");
+    setMsg({ type: "", text: "" });
+    const res = await submitOrderUtrAction(activeOrder.orderId, utrInput);
+    setBusyId(null);
+    if (res.ok && res.order) {
+      setActiveOrder(res.order);
+      setMsg({
+        type: "ok",
+        text: "12-digit UTR submitted! Admin will verify & unlock your item shortly.",
+      });
+      router.refresh();
+    } else {
+      setMsg({ type: "err", text: res.error || "Invalid UTR number." });
     }
   }
 
@@ -286,59 +331,113 @@ export default function StoreClient({ products, inventory, user }) {
             {activeOrder.status === "pending" && (
               <>
                 {activeOrder.qrSvgDataUrl && (
-                  <div className="bg-white rounded-2xl p-4 w-48 h-48 mx-auto flex items-center justify-center">
+                  <div className="bg-white rounded-2xl p-3 w-48 h-48 mx-auto flex items-center justify-center shadow">
                     <img
                       src={activeOrder.qrSvgDataUrl}
-                      alt="UPI Dynamic QR Code"
-                      className="w-full h-full"
+                      alt="Scannable UPI QR Code"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                 )}
 
-                <a
-                  href={activeOrder.upiUri}
-                  className="w-full py-2.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold text-xs flex items-center justify-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Open in UPI App (GPay / PhonePe / Paytm)
-                </a>
-
-                <div className="space-y-2 pt-2 border-t border-white/10">
-                  <button
-                    type="button"
-                    onClick={handlePollStatus}
-                    className="w-full py-2.5 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/15 text-xs font-bold text-white"
-                  >
-                    Refresh Server Verification Status
-                  </button>
-
-                  {activeOrder.provider === "upi_sandbox" && (
-                    <div className="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3 space-y-2">
-                      <p className="text-[11px] text-amber-200 font-semibold text-center">
-                        UPI Sandbox Mode — Dispatch Signed Server Webhook Test:
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={busyId === "verify"}
-                          onClick={() => handleSandboxVerify("verified")}
-                          className="py-2 rounded-xl bg-emerald-500 text-royal-950 font-black text-xs"
-                        >
-                          Verify Payment ✓
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === "verify"}
-                          onClick={() => handleSandboxVerify("failed")}
-                          className="py-2 rounded-xl bg-red-500/20 text-red-300 font-bold text-xs"
-                        >
-                          Simulate Fail ✕
-                        </button>
-                      </div>
+                {/* Safeguard-Free Copy UPI ID Box */}
+                <div className="rounded-2xl bg-royal-950 border border-sky-400/35 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                        Pay ₹{activeOrder.amountInr} to UPI ID
+                      </span>
+                      <span className="block font-mono text-sm font-black text-sky-300 truncate">
+                        {activeOrder.upiVpa || "ludoroyal@upi"}
+                      </span>
                     </div>
-                  )}
+                    <button
+                      type="button"
+                      onClick={handleCopyVpa}
+                      className="px-3 py-2 rounded-xl bg-sky-500 text-royal-950 font-black text-xs flex items-center gap-1 shrink-0"
+                    >
+                      {vpaCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {vpaCopied ? "Copied" : "Copy ID"}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-snug">
+                    <strong>Tip (No UPI Safeguard Block):</strong> Scan this QR or copy the UPI ID
+                    and pay <strong>₹{activeOrder.amountInr}</strong> directly inside GPay / PhonePe
+                    / Paytm, then enter your 12-digit UTR below.
+                  </p>
                 </div>
+
+                {/* 12-Digit UTR Submission Form */}
+                <form onSubmit={handleSubmitUtr} className="space-y-2">
+                  <label className="text-xs font-bold text-slate-200 block">
+                    Enter 12-Digit UTR / UPI Ref Number
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{12}"
+                      maxLength={12}
+                      required
+                      value={utrInput}
+                      onChange={(e) => setUtrInput(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                      placeholder="e.g. 434812345678"
+                      className="flex-1 rounded-xl bg-royal-950 border border-white/15 px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-gold-400"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busyId === "utr" || utrInput.length !== 12}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 disabled:opacity-50 text-royal-950 font-black text-xs shrink-0"
+                    >
+                      {busyId === "utr" ? "..." : "Submit UTR"}
+                    </button>
+                  </div>
+                </form>
+
+                {activeOrder.provider === "upi_sandbox" && (
+                  <div className="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3 space-y-2">
+                    <p className="text-[11px] text-amber-200 font-semibold text-center">
+                      UPI Sandbox Test Mode (Instant Signed Webhook):
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={busyId === "verify"}
+                        onClick={() => handleSandboxVerify("verified")}
+                        className="py-2 rounded-xl bg-emerald-500 text-royal-950 font-black text-xs"
+                      >
+                        Test Verify ✓
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === "verify"}
+                        onClick={() => handleSandboxVerify("failed")}
+                        className="py-2 rounded-xl bg-red-500/20 text-red-300 font-bold text-xs"
+                      >
+                        Test Fail ✕
+                      </button>
+                    </div>
+                  </div>
+                )}
               </>
+            )}
+
+            {activeOrder.status === "utr_submitted" && (
+              <div className="text-center space-y-3 py-3">
+                <Clock className="w-12 h-12 text-amber-400 mx-auto" />
+                <p className="text-base font-black text-amber-300">UTR Submitted for Verification</p>
+                <p className="text-xs text-slate-300">
+                  UTR <span className="font-mono font-bold text-white">{activeOrder.utrNumber}</span>{" "}
+                  is queued in Admin Payments. Once approved, your item unlocks automatically!
+                </p>
+                <button
+                  type="button"
+                  onClick={handlePollStatus}
+                  className="px-5 py-2.5 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/15 text-xs font-bold text-white"
+                >
+                  Check Verification Status
+                </button>
+              </div>
             )}
 
             {activeOrder.status === "verified" && (

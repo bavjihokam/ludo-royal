@@ -11,6 +11,7 @@ import {
   processVerifiedPaymentWebhook,
   sanitizePaymentOrder,
   signWebhookPayload,
+  submitUtrForOrder,
   verifyWebhookSignature,
 } from "@/lib/payment-gateway";
 
@@ -53,6 +54,24 @@ export async function checkPaymentOrderStatusAction(orderId) {
     });
     if (!doc) return { ok: false, error: "Order not found." };
     return { ok: true, order: sanitizePaymentOrder(doc) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+export async function submitOrderUtrAction(orderId, utrNumber) {
+  try {
+    const user = await requireUser();
+    const rl = checkRateLimit(`utr_submit:${user.id}`, 12, 60_000);
+    if (!rl.ok) return { ok: false, error: "Too many UTR attempts. Please wait a minute." };
+
+    const res = await submitUtrForOrder({ userId: user.id, orderId, utrNumber });
+    if (res.ok) {
+      revalidatePath("/payments");
+      revalidatePath("/store");
+      revalidatePath("/admin/payments");
+    }
+    return res;
   } catch (err) {
     return { ok: false, error: err.message };
   }

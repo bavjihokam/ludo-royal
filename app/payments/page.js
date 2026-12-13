@@ -121,6 +121,7 @@ export default async function PaymentsWalletPage() {
                   </p>
                   <p className="text-slate-400">
                     Gateway: <span className="uppercase">{o.provider}</span> •{" "}
+                    {o.utrNumber ? `UTR: ${o.utrNumber} • ` : ""}
                     {o.createdAt ? new Date(o.createdAt).toLocaleString() : ""}
                   </p>
                   {o.refundId && (

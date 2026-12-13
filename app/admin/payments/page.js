@@ -33,15 +33,17 @@ export default async function AdminPaymentsPage() {
     .filter((o) => o.status === "refunded")
     .reduce((acc, o) => acc + (o.amountInr || 0), 0);
 
+  const pendingUtrCount = orders.filter((o) => o.status === "utr_submitted").length;
+
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-black text-white flex items-center gap-2">
           <Receipt className="w-6 h-6 text-sky-400" />
-          UPI Payment Reports & Refunds
+          UPI Payment Reports, UTR Approvals & Refunds
         </h1>
         <p className="text-xs text-slate-400">
-          Verified UPI Store Orders & Refunds (100% isolated from Game Wallet demo coins)
+          Approve player-submitted 12-digit UTRs, monitor verified UPI orders & process refunds (100% isolated from Game Wallet)
         </p>
       </div>
 
@@ -50,17 +52,17 @@ export default async function AdminPaymentsPage() {
           <p className="text-xs text-slate-400">Verified Revenue</p>
           <p className="text-2xl font-black text-emerald-300">₹{verifiedTotal}</p>
         </div>
+        <div className="rounded-2xl bg-royal-900 border border-sky-400/35 p-4">
+          <p className="text-xs text-slate-400">Pending UTR Approval</p>
+          <p className="text-2xl font-black text-sky-300">{pendingUtrCount}</p>
+        </div>
         <div className="rounded-2xl bg-royal-900 border border-white/10 p-4">
           <p className="text-xs text-slate-400">Refunded Total</p>
           <p className="text-2xl font-black text-amber-300">₹{refundedTotal}</p>
         </div>
         <div className="rounded-2xl bg-royal-900 border border-white/10 p-4">
-          <p className="text-xs text-slate-400">Total Orders</p>
-          <p className="text-2xl font-black text-white">{orders.length}</p>
-        </div>
-        <div className="rounded-2xl bg-royal-900 border border-white/10 p-4">
           <p className="text-xs text-slate-400">Verified Webhooks</p>
-          <p className="text-2xl font-black text-sky-300">{webhookCount}</p>
+          <p className="text-2xl font-black text-white">{webhookCount}</p>
         </div>
       </div>
 

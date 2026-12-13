@@ -18,7 +18,7 @@ import {
   rollDiceForState,
 } from "@/lib/game-engine";
 import { recordDiceAudit, recordGameEvent } from "@/lib/game-audit";
-import { refundVerifiedOrder } from "@/lib/payment-gateway";
+import { approveUtrOrder, refundVerifiedOrder, rejectUtrOrder } from "@/lib/payment-gateway";
 import { sanitizeText, validateEmail, validatePassword, validateUsername } from "@/lib/validation";
 
 function formatAuthError(err) {
@@ -564,6 +564,50 @@ export async function restoreUserAdminAction(targetUserId) {
 
 // ---------- MODULE 3 & 4: PAYMENTS & STORE ADMIN ----------
 
+export async function approveUtrOrderAdminAction(orderId) {
+  try {
+    const admin = await requireAdminPermission("payments:refund");
+    const res = await approveUtrOrder({ orderId, admin });
+    if (!res.ok) return res;
+
+    await logAdminAudit({
+      admin,
+      action: "PAYMENT_UTR_APPROVE",
+      targetType: "payment_order",
+      targetId: orderId,
+      reason: "Admin verified UPI UTR payment",
+    });
+    revalidatePath("/admin/payments");
+    revalidatePath("/payments");
+    revalidatePath("/store");
+    return res;
+  } catch (err) {
+    return { ok: false, error: formatAuthError(err) };
+  }
+}
+
+export async function rejectUtrOrderAdminAction(orderId, reason) {
+  try {
+    const admin = await requireAdminPermission("payments:refund");
+    const cleanReason = sanitizeText(reason || "UTR not matched in bank statement", 200);
+    const res = await rejectUtrOrder({ orderId, reason: cleanReason, admin });
+    if (!res.ok) return res;
+
+    await logAdminAudit({
+      admin,
+      action: "PAYMENT_UTR_REJECT",
+      targetType: "payment_order",
+      targetId: orderId,
+      reason: cleanReason,
+    });
+    revalidatePath("/admin/payments");
+    revalidatePath("/payments");
+    return res;
+  } catch (err) {
+    return { ok: false, error: formatAuthError(err) };
+  }
+}
+
 export async function refundOrderAdminAction(orderId, reason) {
   try {
     const admin = await requireAdminPermission("payments:refund");
@@ -804,11 +848,11 @@ export async function updatePlatformSettingsAction(formData) {
     const maintenanceMode = formData.get("maintenanceMode") === "on";
     const maintenanceMessage = sanitizeText(formData.get("maintenanceMessage") || "", 200);
     const announcementBanner = sanitizeText(formData.get("announcementBanner") || "", 200);
-    const paymentProvider = ["upi_sandbox", "razorpay", "cashfree"].includes(
+    const paymentProvider = ["upi_direct", "upi_sandbox", "razorpay", "cashfree"].includes(
       String(formData.get("paymentProvider"))
     )
       ? String(formData.get("paymentProvider"))
-      : "upi_sandbox";
+      : "upi_direct";
     const upiVpa = sanitizeText(formData.get("upiVpa") || "ludoroyal@upi", 80);
     const upiMerchantName = sanitizeText(formData.get("upiMerchantName") || "Ludo Royal Store", 60);
 
