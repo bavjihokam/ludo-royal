@@ -4,15 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  BookOpen,
   Bot,
   Coins,
   Crown,
+  Eye,
   Gift,
   Globe,
   History,
   KeyRound,
   Receipt,
   Settings,
+  Share2,
   Shield,
   ShoppingBag,
   Smartphone,
@@ -23,12 +26,14 @@ import {
   WifiOff,
   Zap,
 } from "lucide-react";
+import { useLang } from "@/components/common/LanguageProvider";
 import { createAIMatchAction, createLocalMatchAction } from "@/actions/game";
 import { guestLoginAction } from "@/actions/auth";
 import { soundManager } from "@/lib/sound";
 
 export default function HomeActionGrid({ user }) {
   const router = useRouter();
+  const { t } = useLang();
   const [aiModal, setAiModal] = useState(false);
   const [localModal, setLocalModal] = useState(false);
   const [botCount, setBotCount] = useState(1);
@@ -352,23 +357,105 @@ export default function HomeActionGrid({ user }) {
         </Link>
 
         <Link
-          href="/offline"
+          href="/snakes"
           onClick={() => soundManager.play("click")}
-          className="sm:col-span-2 rounded-2xl p-3.5 sm:p-4 bg-royal-900/90 hover:bg-royal-800 border border-white/15 flex items-center justify-between gap-3 active:scale-[0.99] transition"
+          className="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-teal-600/25 via-royal-900 to-royal-900 border border-teal-400/45 flex items-center justify-between gap-3 active:scale-[0.98] transition shadow-royal"
         >
           <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-royal-950 flex items-center justify-center shrink-0 text-2xl">
+              🐍
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] uppercase tracking-widest font-black text-teal-300">
+                NEW GAME #2 • SAANP SEEDHI
+              </span>
+              <h3 className="text-base font-black text-white truncate">{t("snakesLadders")}</h3>
+              <p className="text-xs text-slate-300 truncate">{t("snakesSub")}</p>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-teal-400 text-royal-950 font-black text-xs shrink-0">
+            Play
+          </span>
+        </Link>
+
+        <Link
+          href="/watch"
+          onClick={() => soundManager.play("click")}
+          className="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-red-600/25 via-royal-900 to-royal-900 border border-red-400/45 flex items-center justify-between gap-3 active:scale-[0.98] transition shadow-royal"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-red-500 to-rose-600 text-white flex items-center justify-center shrink-0">
+              <Eye className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] uppercase tracking-widest font-black text-red-300">
+                ROYAL TV • SPECTATE
+              </span>
+              <h3 className="text-base font-black text-white truncate">{t("watchLive")}</h3>
+              <p className="text-xs text-slate-300 truncate">{t("watchLiveSub")}</p>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-red-500 text-white font-black text-xs shrink-0">
+            Watch
+          </span>
+        </Link>
+
+        <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <Link
+            href="/offline"
+            onClick={() => soundManager.play("click")}
+            className="rounded-2xl p-3.5 bg-royal-900/90 hover:bg-royal-800 border border-white/15 flex items-center gap-3 active:scale-[0.99] transition"
+          >
             <div className="w-10 h-10 rounded-xl bg-slate-800 border border-white/10 text-gold-300 flex items-center justify-center shrink-0">
               <WifiOff className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-black text-white truncate">Offline Arena (No Internet Needed)</h3>
-              <p className="text-xs text-slate-400 truncate">Play VS AI or Pass & Play 100% locally in Classic, Rush & 2v2</p>
+              <h3 className="text-xs font-black text-white truncate">{t("offlineArena")}</h3>
+              <p className="text-[11px] text-slate-400 truncate">VS AI & Pass & Play</p>
             </div>
-          </div>
-          <span className="px-3 py-1.5 rounded-xl bg-royal-800 border border-gold-400/35 text-gold-300 font-black text-xs shrink-0">
-            Play Offline
-          </span>
-        </Link>
+          </Link>
+
+          <Link
+            href="/guide"
+            onClick={() => soundManager.play("click")}
+            className="rounded-2xl p-3.5 bg-royal-900/90 hover:bg-royal-800 border border-white/15 flex items-center gap-3 active:scale-[0.99] transition"
+          >
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs font-black text-white truncate">{t("howToPlay")}</h3>
+              <p className="text-[11px] text-slate-400 truncate">Hindi & English Rules</p>
+            </div>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.play("click");
+              const shareUrl = user?.playerId
+                ? `https://ludo-royal-blue.vercel.app/register?ref=${user.playerId}`
+                : "https://ludo-royal-blue.vercel.app";
+              const msg = `👑 Play LUDO ROYAL & Snakes & Ladders with live voice chat! Join me: ${shareUrl}`;
+              if (typeof window !== "undefined" && window.LudoRoyalNative?.shareText) {
+                window.LudoRoyalNative.shareText("Share Ludo Royal", msg);
+              } else if (typeof navigator !== "undefined" && navigator.share) {
+                navigator.share({ title: "Ludo Royal", text: msg, url: shareUrl }).catch(() => {});
+              } else {
+                window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+              }
+            }}
+            className="rounded-2xl p-3.5 bg-royal-900/90 hover:bg-royal-800 border border-gold-400/35 flex items-center gap-3 text-left active:scale-[0.99] transition"
+          >
+            <div className="w-10 h-10 rounded-xl bg-gold-500/20 border border-gold-400/40 text-gold-300 flex items-center justify-center shrink-0">
+              <Share2 className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs font-black text-gold-300 truncate">Share Ludo Royal</h3>
+              <p className="text-[11px] text-slate-400 truncate">Invite & earn Bonus Coins</p>
+            </div>
+          </button>
+        </div>
       </section>
 
       {/* Secondary Hub Tiles (Rewards, Store, Wallets, Leaderboard, Profile, History, Settings) */}
@@ -488,10 +575,11 @@ export default function HomeActionGrid({ user }) {
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
                 Game Rules Mode
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { id: "classic", label: "Classic", desc: "4 Tokens" },
                   { id: "rush", label: "⚡ Rush", desc: "Fast 2 Tokens" },
+                  { id: "magic", label: "✨ Magic", desc: "? Power-Ups" },
                   { id: "team2v2", label: "🤝 2v2", desc: "Team Up" },
                 ].map((v) => (
                   <button
@@ -599,10 +687,11 @@ export default function HomeActionGrid({ user }) {
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
                 Game Rules Mode
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { id: "classic", label: "Classic", desc: "4 Tokens" },
                   { id: "rush", label: "⚡ Rush", desc: "Fast 2 Tokens" },
+                  { id: "magic", label: "✨ Magic", desc: "? Power-Ups" },
                   { id: "team2v2", label: "🤝 2v2", desc: "Red+Yel vs Grn+Blu" },
                 ].map((v) => (
                   <button

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, Save } from "lucide-react";
 import AvatarBadge from "@/components/common/AvatarBadge";
 import { AVATARS } from "@/lib/validation";
+import { INDIAN_STATES, formatStateBadge } from "@/lib/indian-states";
 import { updateProfileAction } from "@/actions/auth";
 import { soundManager } from "@/lib/sound";
 
@@ -12,6 +13,8 @@ export default function ProfileEditor({ user }) {
   const router = useRouter();
   const [username, setUsername] = useState(user.username);
   const [avatar, setAvatar] = useState(user.avatar || "crown");
+  const [stateCode, setStateCode] = useState(user.stateCode || "");
+  const [bio, setBio] = useState(user.bio || "");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
   const [copied, setCopied] = useState(false);
@@ -24,6 +27,8 @@ export default function ProfileEditor({ user }) {
     const fd = new FormData();
     fd.set("username", username);
     fd.set("avatar", avatar);
+    fd.set("stateCode", stateCode);
+    fd.set("bio", bio);
     const res = await updateProfileAction(fd);
     setSaving(false);
     if (res.ok) {
@@ -52,7 +57,15 @@ export default function ProfileEditor({ user }) {
       <div className="flex flex-col sm:flex-row items-center gap-4 border-b border-white/10 pb-5">
         <AvatarBadge avatar={avatar} size="xl" online={true} />
         <div className="text-center sm:text-left space-y-1">
-          <h2 className="text-xl font-black text-white">{user.username}</h2>
+          <h2 className="text-xl font-black text-white flex items-center justify-center sm:justify-start gap-2">
+            <span>{user.username}</span>
+            {formatStateBadge(stateCode) && (
+              <span className="text-xs px-2 py-0.5 rounded-lg bg-gold-500/20 border border-gold-400/40 text-gold-300 font-black">
+                {formatStateBadge(stateCode)}
+              </span>
+            )}
+          </h2>
+          {bio && <p className="text-xs text-slate-300 italic">&ldquo;{bio}&rdquo;</p>}
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-royal-950 border border-gold-400/30">
             <span className="text-xs font-mono font-bold text-gold-300">{user.playerId}</span>
             <button type="button" onClick={copyPlayerId} className="text-slate-400 hover:text-white">
@@ -66,17 +79,50 @@ export default function ProfileEditor({ user }) {
         </div>
       </div>
 
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <label className="text-xs uppercase tracking-wider font-bold text-slate-300 block">
+            Display Username
+          </label>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            minLength={3}
+            maxLength={20}
+            required
+            className="w-full rounded-xl bg-royal-950 border border-white/15 px-4 py-3 text-sm text-white focus:outline-none focus:border-gold-400"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-xs uppercase tracking-wider font-bold text-slate-300 block">
+            State / Region Badge
+          </label>
+          <select
+            value={stateCode}
+            onChange={(e) => setStateCode(e.target.value)}
+            className="w-full rounded-xl bg-royal-950 border border-white/15 px-4 py-3 text-sm text-white focus:outline-none focus:border-gold-400"
+          >
+            {INDIAN_STATES.map((st) => (
+              <option key={st.code || "none"} value={st.code}>
+                {st.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       <div className="space-y-2">
         <label className="text-xs uppercase tracking-wider font-bold text-slate-300 block">
-          Display Username
+          Royal Bio / Tagline (optional)
         </label>
         <input
           type="text"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          minLength={3}
-          maxLength={20}
-          required
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+          maxLength={80}
+          placeholder="e.g. Undefeated Ludo King from Jaipur! 👑"
           className="w-full rounded-xl bg-royal-950 border border-white/15 px-4 py-3 text-sm text-white focus:outline-none focus:border-gold-400"
         />
       </div>

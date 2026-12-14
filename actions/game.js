@@ -26,7 +26,7 @@ function newMatchId(prefix) {
 export async function createAIMatchAction({ botCount = 1, difficulty = "medium", variant = "classic" } = {}) {
   try {
     const user = await requireUser();
-    const cleanVariant = ["classic", "rush", "team2v2"].includes(String(variant)) ? String(variant) : "classic";
+    const cleanVariant = ["classic", "rush", "team2v2", "magic"].includes(String(variant)) ? String(variant) : "classic";
     const count = cleanVariant === "team2v2" ? 3 : Math.min(3, Math.max(1, Number(botCount) || 1));
     const diff = ["easy", "medium", "hard"].includes(String(difficulty).toLowerCase())
       ? String(difficulty).toLowerCase()
@@ -106,7 +106,7 @@ export async function createAIMatchAction({ botCount = 1, difficulty = "medium",
 export async function createLocalMatchAction({ playerNames = ["Player 1", "Player 2"], variant = "classic" } = {}) {
   try {
     const user = await requireUser();
-    const cleanVariant = ["classic", "rush", "team2v2"].includes(String(variant)) ? String(variant) : "classic";
+    const cleanVariant = ["classic", "rush", "team2v2", "magic"].includes(String(variant)) ? String(variant) : "classic";
     const rawNames = Array.isArray(playerNames) ? playerNames : ["Player 1", "Player 2"];
     const targetNames =
       cleanVariant === "team2v2"

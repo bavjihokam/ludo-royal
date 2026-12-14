@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
+import { computeRivalHeadToHead } from "@/lib/social-chat-service";
 import FriendsClient from "@/components/lobby/FriendsClient";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +71,11 @@ export default async function FriendsPage() {
     }
   }
 
+  const rivalStats = await computeRivalHeadToHead(
+    user.id,
+    friends.map((f) => f.username)
+  );
+
   const notifications = notifDocs.map((n) => ({
     id: String(n._id),
     type: n.type,
@@ -90,7 +96,9 @@ export default async function FriendsPage() {
       </div>
 
       <FriendsClient
+        currentUserId={user.id}
         friends={friends}
+        rivalStats={rivalStats}
         incomingRequests={incomingRequests}
         notifications={notifications}
       />

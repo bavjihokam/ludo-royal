@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import AvatarBadge from "./AvatarBadge";
 import NotificationBell from "./NotificationBell";
+import { useLang } from "./LanguageProvider";
 import { getProfileFrameRing } from "@/lib/cosmetics";
 import { logoutAction } from "@/actions/auth";
 import { soundManager } from "@/lib/sound";
@@ -29,31 +30,38 @@ import { soundManager } from "@/lib/sound";
 export default function TopNav({ user }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { lang, toggleLang, t } = useLang();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Hide player nav inside full-screen game matches, offline arena & the separate Admin application
+  // Hide player nav inside full-screen game matches, snakes, offline arena & the separate Admin application
   if (
     pathname &&
-    (pathname.startsWith("/game/") || pathname.startsWith("/admin") || pathname.startsWith("/offline"))
+    (pathname.startsWith("/game/") ||
+      pathname.startsWith("/admin") ||
+      pathname.startsWith("/offline") ||
+      pathname.startsWith("/snakes"))
   ) {
     return null;
   }
 
   const navLinks = [
-    { href: "/", label: "Home", icon: Crown },
-    { href: "/lobby", label: "Lobby", icon: Gamepad2 },
+    { href: "/", label: t("home"), icon: Crown },
+    { href: "/lobby", label: t("lobby"), icon: Gamepad2 },
+    { href: "/snakes", label: "Snakes", icon: Gamepad2 },
+    { href: "/watch", label: "Watch Live", icon: Trophy },
     { href: "/season-pass", label: "Season", icon: Trophy },
     { href: "/clubs", label: "Clubs", icon: Shield },
-    { href: "/rewards", label: "Rewards", icon: Gift },
-    { href: "/store", label: "Store", icon: ShoppingBag },
+    { href: "/rewards", label: t("rewards"), icon: Gift },
+    { href: "/store", label: t("store"), icon: ShoppingBag },
     { href: "/wallet", label: "Wallet", icon: Coins },
     { href: "/payments", label: "UPI", icon: Receipt },
     { href: "/leaderboard", label: "Ranks", icon: Trophy },
     { href: "/friends", label: "Friends", icon: Users },
     { href: "/history", label: "History", icon: History },
+    { href: "/guide", label: "Rules", icon: Shield },
     { href: "/offline", label: "Offline", icon: Gamepad2 },
-    { href: "/profile", label: "Profile", icon: User },
+    { href: "/profile", label: t("profile"), icon: User },
     { href: "/settings", label: "Settings", icon: Settings },
   ];
   if (user?.role === "admin") {
@@ -127,6 +135,17 @@ export default function TopNav({ user }) {
 
           {/* Right User Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.play("click");
+                toggleLang();
+              }}
+              className="px-2 h-9 rounded-xl bg-royal-800 hover:bg-royal-700 border border-gold-400/35 text-[11px] font-black text-gold-300 active:scale-95 transition shrink-0"
+              title="Switch Hindi / English"
+            >
+              {lang === "hi" ? "EN" : "हिं"}
+            </button>
             <NotificationBell user={user} />
             {user ? (
               <Link

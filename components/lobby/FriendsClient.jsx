@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Bell,
   Check,
+  MessageCircle,
   Search,
   Trash2,
   UserPlus,
@@ -13,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import AvatarBadge from "@/components/common/AvatarBadge";
+import FriendDmDrawer from "@/components/social/FriendDmDrawer";
 import {
   markNotificationsReadAction,
   removeFriendAction,
@@ -23,7 +25,9 @@ import {
 import { soundManager } from "@/lib/sound";
 
 export default function FriendsClient({
+  currentUserId = "",
   friends = [],
+  rivalStats = {},
   incomingRequests = [],
   notifications = [],
 }) {
@@ -32,6 +36,7 @@ export default function FriendsClient({
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [msg, setMsg] = useState("");
+  const [dmFriend, setDmFriend] = useState(null);
 
   async function handleSearch(e) {
     e.preventDefault();
@@ -203,9 +208,24 @@ export default function FriendsClient({
                     <p className="text-xs text-slate-400">
                       {f.isOnline ? "🟢 Online" : "⚫ Offline"} • {f.playerId}
                     </p>
+                    {rivalStats[f.username]?.matches > 0 && (
+                      <p className="text-[11px] font-black text-amber-300 mt-0.5">
+                        ⚔️ Rival: {rivalStats[f.username].wins}W – {rivalStats[f.username].losses}L
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDmFriend({ id: f.userId, username: f.username, playerId: f.playerId })
+                    }
+                    className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold flex items-center gap-1"
+                    title="Direct Message"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" /> Chat
+                  </button>
                   <Link
                     href="/lobby?tab=private"
                     className="px-2.5 py-1.5 rounded-lg bg-gold-500/20 text-gold-300 text-xs font-bold"
@@ -274,6 +294,13 @@ export default function FriendsClient({
           </div>
         )}
       </section>
+      {dmFriend && (
+        <FriendDmDrawer
+          friend={dmFriend}
+          currentUserId={currentUserId}
+          onClose={() => setDmFriend(null)}
+        />
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
 import LobbyClient from "@/components/lobby/LobbyClient";
+import GlobalChatPanel from "@/components/social/GlobalChatPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,9 @@ export default async function LobbyPage() {
       >
         <LobbyClient user={user} friends={friends} />
       </Suspense>
+      <div className="mt-6">
+        <GlobalChatPanel currentUser={user} />
+      </div>
     </main>
   );
 }

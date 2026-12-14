@@ -5,13 +5,13 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   return NextResponse.json(
     {
-      versionCode: 4,
-      versionName: "2.0.0",
+      versionCode: 5,
+      versionName: "2.5.0",
       minSupportedVersionCode: 1,
       forceUpdate: false,
-      title: "Ludo Royal v2.0.0 Royal Update!",
+      title: "Ludo Royal v2.5.0 Mega Update!",
       changelog:
-        "Turn Timer & AFK Auto-Play, Smart Auto-Move, Royal Confetti, Offline Mode, Promo Codes, Season Pass, Royal Clubs & Live Splash Screen.",
+        "Snakes & Ladders Game #2, Magic Power-Up Ludo, Global Lobby Chat, Friend DMs, Public Live Spectate, Hindi/English Toggle, Mystery Chests, State Badges, Replay Share & Native Haptics/Notifications!",
       downloadUrl: "https://github.com/bavjihokam/ludo-royal/releases",
       webUrl: "https://ludo-royal-blue.vercel.app",
     },

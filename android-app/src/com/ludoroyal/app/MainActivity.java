@@ -4,6 +4,10 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -17,6 +21,8 @@ import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +31,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -52,8 +59,10 @@ public class MainActivity extends Activity {
 
     private static final String APP_URL = "https://ludo-royal-blue.vercel.app";
     private static final String ALLOWED_HOST = "ludo-royal-blue.vercel.app";
-    private static final int APP_VERSION_CODE = 4;
+    private static final int APP_VERSION_CODE = 5;
     private static final int REQ_AUDIO_PERMISSION = 1001;
+    private static final int REQ_NOTIF_PERMISSION = 1002;
+    private static final String NOTIF_CHANNEL_ID = "ludo_royal_alerts";
 
     private FrameLayout rootContainer;
     private WebView webView;
@@ -395,6 +404,10 @@ public class MainActivity extends Activity {
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
 
+        // Expose native Android Haptics, Share Sheet & Notification Bridge to Ludo Royal web app
+        webView.addJavascriptInterface(new NativeBridge(), "LudoRoyalNative");
+        ensureNotificationChannel();
+
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -661,5 +674,95 @@ public class MainActivity extends Activity {
             webView = null;
         }
         super.onDestroy();
+    }
+
+    private void ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null && nm.getNotificationChannel(NOTIF_CHANNEL_ID) == null) {
+                    NotificationChannel ch = new NotificationChannel(
+                            NOTIF_CHANNEL_ID,
+                            "Ludo Royal Alerts",
+                            NotificationManager.IMPORTANCE_HIGH
+                    );
+                    ch.setDescription("Match invites, friend messages & royal announcements");
+                    nm.createNotificationChannel(ch);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private class NativeBridge {
+        @JavascriptInterface
+        public void vibrate(int durationMs) {
+            try {
+                int ms = Math.max(8, Math.min(250, durationMs));
+                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v == null || !v.hasVibrator()) return;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    v.vibrate(ms);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public void shareText(String title, String text) {
+            runOnUiThread(() -> {
+                try {
+                    Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                    sendIntent.setType("text/plain");
+                    sendIntent.putExtra(Intent.EXTRA_SUBJECT, title != null ? title : "Ludo Royal");
+                    sendIntent.putExtra(Intent.EXTRA_TEXT, text != null ? text : APP_URL);
+                    startActivity(Intent.createChooser(sendIntent, title != null ? title : "Share Ludo Royal"));
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void showNativeNotification(String title, String body) {
+            runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF_PERMISSION);
+                            return;
+                        }
+                    }
+                    ensureNotificationChannel();
+                    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm == null) return;
+
+                    Intent launchIntent = new Intent(MainActivity.this, MainActivity.class);
+                    launchIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    PendingIntent pi = PendingIntent.getActivity(
+                            MainActivity.this,
+                            0,
+                            launchIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+
+                    Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                            ? new Notification.Builder(MainActivity.this, NOTIF_CHANNEL_ID)
+                            : new Notification.Builder(MainActivity.this);
+
+                    Notification notif = builder
+                            .setSmallIcon(R.mipmap.ic_launcher)
+                            .setContentTitle(title != null ? title : "Ludo Royal")
+                            .setContentText(body != null ? body : "New activity in Ludo Royal!")
+                            .setAutoCancel(true)
+                            .setContentIntent(pi)
+                            .build();
+
+                    nm.notify((int) (System.currentTimeMillis() % 100000), notif);
+                } catch (Exception ignored) {
+                }
+            });
+        }
     }
 }

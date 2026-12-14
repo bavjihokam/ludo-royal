@@ -9,6 +9,7 @@ export default function LudoToken({
   tokenIndex,
   selectable = false,
   isHopping = false,
+  shielded = false,
   stackCount = 1,
   tokenSkin = null,
   onClick,
@@ -52,15 +53,16 @@ export default function LudoToken({
       <ellipse cx={0} cy={r * 0.68} rx={r * 0.94} ry={r * 0.4} fill="rgba(0,0,0,0.42)" />
 
       {/* Equipped Cosmetic Aura Ring (Gold / Neon — 100% visual) */}
-      {(isGoldSkin || isNeonSkin) && (
+      {(isGoldSkin || isNeonSkin || shielded) && (
         <circle
           cx={0}
           cy={-0.06}
-          r={r + 0.08}
-          fill="none"
-          stroke={isGoldSkin ? "#FBBF24" : "#22D3EE"}
-          strokeWidth={0.07}
-          opacity={0.9}
+          r={r + (shielded ? 0.14 : 0.08)}
+          fill={shielded ? "rgba(34,211,238,0.18)" : "none"}
+          stroke={shielded ? "#38BDF8" : isGoldSkin ? "#FBBF24" : "#22D3EE"}
+          strokeWidth={shielded ? 0.1 : 0.07}
+          strokeDasharray={shielded ? "0.22 0.1" : undefined}
+          opacity={0.95}
         />
       )}
 

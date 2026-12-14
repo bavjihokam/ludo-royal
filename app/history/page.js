@@ -111,6 +111,14 @@ export default async function HistoryPage() {
                   <Clock className="w-3.5 h-3.5 text-blue-400" />
                   {formatDuration(item.durationSec)}
                 </span>
+                {item.matchId && (
+                  <Link
+                    href={`/replay/${item.matchId}`}
+                    className="px-2.5 py-1 rounded-lg bg-gold-500/20 border border-gold-400/35 text-gold-300 font-black text-[11px]"
+                  >
+                    🎬 Replay
+                  </Link>
+                )}
                 <ConfirmDeleteButton
                   action={deleteGameHistoryItemAction.bind(null, String(item._id))}
                   confirmMessage="Delete this match from your history?"

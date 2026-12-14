@@ -52,6 +52,12 @@
   2. **Pure Offline Arena + Android APK v2.0.0** (`app/offline/page.js`, `OfflineGameClient.jsx`, `app/api/app-version/route.js`, `public/sw.js`, `android-app/`) — 100% client-side AI & Pass & Play offline engine + cached SW fallback + v2.0.0 signed APK.
   3. **Promo Codes, 15-Tier Royal Season Pass, 1-Tap Referral + Winner Share Card & Royal Clubs** (`lib/promo-service.js`, `app/admin/promos/page.js`, `lib/season-pass-service.js`, `app/season-pass/page.js`, `lib/club-service.js`, `app/clubs/page.js`, `WinnerShareCard.jsx`, `ReferralInviteCard.jsx`).
   4. **Admin Live Ops** (`lib/live-ops.js`, `actions/admin-ops.js`, `LiveOpsShell.jsx`, `AdminLiveOpsForm.jsx`) — Live global Announcement Ticker + Emergency Maintenance Mode switch (leaving `/admin/*` & `/offline` open).
+- [x] **Mega Expansion Pack v2.5 (5 Complete Modules):**
+  1. **Snakes & Ladders (`/snakes`) + Magic Power-Up Ludo (`variant: "magic"`):** Classic 10×10 animated Saanp Seedhi board (VS AI + Pass & Play + +75 Coin win bonus) & optional Magic Ludo with 6 glowing `?` Mystery Power-Up cells (Shield, Turbo +2, Bonus Roll).
+  2. **Global Lobby Chat + Friend 1-on-1 DM + 1v1 Rival Stats + Public Live Spectate (`/watch`):** Room code auto-detect 1-tap join in Lobby Chat, private Friend DM drawer + Head-to-Head W–L stats on `/friends`, and read-only Public Live Spectate with live Cheer Emojis.
+  3. **Hindi + English (`हिन्दी / EN`) Switcher + Interactive Guide (`/guide`):** Zero-reload language toggle in TopNav + bilingual step-by-step rules guide for all 5 game modes.
+  4. **Royal Mystery Chests + Indian State Badges & Bio + Public Replay Share (`/replay/[matchId]`):** Starter + every-3-win Bronze/Silver/Gold Treasure Chests on `/rewards`, 23 Indian State Badges & Bio in `/profile`, and shareable Match Replays from `/history`.
+  5. **Free Phone Notification Alerts + Native Android APK v2.5.0 (`window.LudoRoyalNative`):** Native Android hardware Haptics (`vibrate`), OS Share Sheet (`shareText`), and Android `NotificationChannel` Alerts (`showNativeNotification`) + Web Notification fallback.
 
 ---
 

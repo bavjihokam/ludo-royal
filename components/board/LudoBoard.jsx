@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   COLOR_THEMES,
   HOME_COLUMNS,
+  MAGIC_TRACK_INDICES,
   MAIN_TRACK,
   STAR_TRACK_INDICES,
   START_INDEX,
@@ -135,6 +136,7 @@ export default function LudoBoard({
           row: coords[0],
           col: coords[1],
           selectable,
+          shielded: Array.isArray(player.shieldedTokens) && player.shieldedTokens.includes(tIdx),
           cellKey: `${Math.round(coords[0] * 10)}_${Math.round(coords[1] * 10)}`,
         });
       }
@@ -208,6 +210,7 @@ export default function LudoBoard({
         {MAIN_TRACK.map(([row, col], idx) => {
           const startFill = START_COLORS_BY_INDEX[idx];
           const isStar = STAR_TRACK_INDICES.has(idx);
+          const isMagicCell = gameState?.variant === "magic" && MAGIC_TRACK_INDICES.has(idx);
           return (
             <g key={`track-${idx}`}>
               <rect
@@ -215,12 +218,27 @@ export default function LudoBoard({
                 y={row}
                 width={1}
                 height={1}
-                fill={startFill || (isStar ? boardStyles.starCellBg : boardStyles.cellBg)}
-                stroke={boardStyles.cellStroke}
-                strokeWidth={0.045}
+                fill={
+                  startFill ||
+                  (isMagicCell ? "#3B0764" : isStar ? boardStyles.starCellBg : boardStyles.cellBg)
+                }
+                stroke={isMagicCell ? "#E879F9" : boardStyles.cellStroke}
+                strokeWidth={isMagicCell ? 0.07 : 0.045}
               />
               {startFill && <StarIcon cx={col + 0.5} cy={row + 0.5} color="#FFFFFF" />}
               {isStar && <StarIcon cx={col + 0.5} cy={row + 0.5} color={boardStyles.starColor} />}
+              {isMagicCell && (
+                <text
+                  x={col + 0.5}
+                  y={row + 0.72}
+                  textAnchor="middle"
+                  fontSize="0.62"
+                  fontWeight="900"
+                  fill="#F0ABFC"
+                >
+                  ?
+                </text>
+              )}
             </g>
           );
         })}
@@ -355,6 +373,7 @@ export default function LudoBoard({
             tokenIndex={t.tokenIndex}
             selectable={t.selectable}
             isHopping={Boolean(animOverride && animOverride.key === t.key)}
+            shielded={t.shielded}
             stackCount={t.stackCount}
             tokenSkin={equipped?.tokenSkin || null}
             onClick={onSelectToken}

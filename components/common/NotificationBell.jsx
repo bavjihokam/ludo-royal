@@ -17,13 +17,58 @@ export default function NotificationBell({ user }) {
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [osAlerts, setOsAlerts] = useState(false);
+  const lastAlertIdRef = useRef(null);
   const boxRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("lr_os_alerts") === "1") setOsAlerts(true);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  async function toggleOsAlerts() {
+    if (osAlerts) {
+      setOsAlerts(false);
+      try { localStorage.setItem("lr_os_alerts", "0"); } catch {}
+      return;
+    }
+    if (typeof window !== "undefined" && window.LudoRoyalNative?.showNativeNotification) {
+      setOsAlerts(true);
+      try { localStorage.setItem("lr_os_alerts", "1"); } catch {}
+      window.LudoRoyalNative.showNativeNotification("Ludo Royal Alerts Active!", "You will now receive invite & match alerts here.");
+      return;
+    }
+    if (typeof Notification !== "undefined") {
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        setOsAlerts(true);
+        try { localStorage.setItem("lr_os_alerts", "1"); } catch {}
+        new Notification("Ludo Royal Alerts Active!", { body: "You will now receive match & friend alerts!", icon: "/icons/icon-192.png" });
+      }
+    }
+  }
 
   async function refresh() {
     if (!user) return;
     const res = await fetchMyNotificationsAction();
     if (res?.ok) {
-      setItems(res.items || []);
+      const nextItems = res.items || [];
+      const newestUnread = nextItems.find((n) => !n.read);
+      if (newestUnread && lastAlertIdRef.current && newestUnread.id !== lastAlertIdRef.current && osAlerts) {
+        if (typeof window !== "undefined" && window.LudoRoyalNative?.showNativeNotification) {
+          window.LudoRoyalNative.showNativeNotification(newestUnread.title || "Ludo Royal", newestUnread.message || newestUnread.body || "New alert!");
+        } else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification(newestUnread.title || "Ludo Royal", {
+            body: newestUnread.message || newestUnread.body || "New alert!",
+            icon: "/icons/icon-192.png",
+          });
+        }
+      }
+      if (newestUnread) lastAlertIdRef.current = newestUnread.id;
+      setItems(nextItems);
       setUnreadCount(res.unreadCount || 0);
     }
   }
@@ -102,6 +147,18 @@ export default function NotificationBell({ user }) {
               Notifications ({items.length})
             </span>
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleOsAlerts}
+                className={`text-[10px] font-black px-2 py-1 rounded-lg border ${
+                  osAlerts
+                    ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-300"
+                    : "bg-royal-800 border-white/10 text-slate-300"
+                }`}
+                title="Enable Phone Notification Bar Alerts"
+              >
+                {osAlerts ? "🔔 On" : "🔕 Alerts"}
+              </button>
               {items.length > 0 && (
                 <button
                   type="button"

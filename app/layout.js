@@ -2,6 +2,7 @@ import "./globals.css";
 import TopNav from "@/components/common/TopNav";
 import PwaRegister from "@/components/common/PwaRegister";
 import LiveOpsShell from "@/components/common/LiveOpsShell";
+import { LanguageProvider } from "@/components/common/LanguageProvider";
 import { getCurrentUser } from "@/lib/auth";
 import { getLiveOpsConfig } from "@/lib/live-ops";
 
@@ -34,11 +35,13 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className="royal-bg min-h-screen antialiased selection:bg-gold-500/30 selection:text-gold-200">
-        <PwaRegister />
-        <TopNav user={user} />
-        <LiveOpsShell liveOps={liveOps}>
-          <div className="min-h-[calc(100vh-4rem)] pb-20 xl:pb-0 overflow-x-hidden">{children}</div>
-        </LiveOpsShell>
+        <LanguageProvider>
+          <PwaRegister />
+          <TopNav user={user} />
+          <LiveOpsShell liveOps={liveOps}>
+            <div className="min-h-[calc(100vh-4rem)] pb-20 xl:pb-0 overflow-x-hidden">{children}</div>
+          </LiveOpsShell>
+        </LanguageProvider>
       </body>
     </html>
   );

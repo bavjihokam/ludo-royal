@@ -600,6 +600,11 @@ export default function GameArena({ initialMatch, currentUser }) {
                   ⚡ Rush
                 </span>
               )}
+              {gameState.variant === "magic" && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-200 font-black shrink-0">
+                  ✨ Magic
+                </span>
+              )}
               {gameState.variant === "team2v2" && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 font-black shrink-0">
                   🤝 2v2

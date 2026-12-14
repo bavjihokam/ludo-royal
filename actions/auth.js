@@ -244,6 +244,8 @@ export async function updateProfileAction(formData) {
     const user = await requireUser();
     const usernameRaw = formData.get("username");
     const avatarRaw = formData.get("avatar");
+    const stateCodeRaw = String(formData.get("stateCode") || "").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
+    const bioRaw = String(formData.get("bio") || "").trim().slice(0, 80);
 
     const uCheck = validateUsername(usernameRaw);
     if (!uCheck.ok) return { ok: false, error: uCheck.error };
@@ -267,6 +269,8 @@ export async function updateProfileAction(formData) {
           username: uCheck.value,
           usernameLower: uCheck.value.toLowerCase(),
           avatar,
+          stateCode: stateCodeRaw,
+          bio: bioRaw,
           updatedAt: new Date(),
         },
       },

@@ -4,9 +4,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { getRewardsStatusForUser } from "@/lib/rewards-service";
 import { getSpinStatusForUser } from "@/lib/spin-service";
 import { getDailyMissionsForUser } from "@/lib/missions-service";
+import { getMysteryChestStatus } from "@/lib/chest-service";
 import RewardsClient from "@/components/rewards/RewardsClient";
 import RoyalSpinWheel from "@/components/rewards/RoyalSpinWheel";
 import DailyMissionsPanel from "@/components/rewards/DailyMissionsPanel";
+import MysteryChestsPanel from "@/components/rewards/MysteryChestsPanel";
 import PromoRedeemBox from "@/components/rewards/PromoRedeemBox";
 import ReferralInviteCard from "@/components/rewards/ReferralInviteCard";
 
@@ -16,10 +18,11 @@ export default async function RewardsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [data, spinStatus, missionStatus] = await Promise.all([
+  const [data, spinStatus, missionStatus, chestStatus] = await Promise.all([
     getRewardsStatusForUser(user.id),
     getSpinStatusForUser(user.id),
     getDailyMissionsForUser(user.id),
+    getMysteryChestStatus(user.id),
   ]);
 
   return (
@@ -34,6 +37,7 @@ export default async function RewardsPage() {
         </p>
       </div>
       <RoyalSpinWheel initialStatus={spinStatus} />
+      <MysteryChestsPanel initialStatus={chestStatus} />
       <div className="grid md:grid-cols-2 gap-4">
         <PromoRedeemBox />
         <ReferralInviteCard referralCode={user.playerId} />
