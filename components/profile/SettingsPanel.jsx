@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Maximize2, Music, Save, Smartphone, Volume2, Zap } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { BellOff, Maximize2, Music, Save, Smartphone, Trash2, Volume2, Zap } from "lucide-react";
 import { soundManager } from "@/lib/sound";
 import { updateSettingsAction } from "@/actions/auth";
+import {
+  clearMyNotificationsAction,
+  deleteMyAccountAction,
+} from "@/actions/delete-actions";
 
 export default function SettingsPanel({ user }) {
+  const router = useRouter();
   const [prefs, setPrefs] = useState({
     soundEnabled: user?.settings?.soundEnabled !== false,
     musicEnabled: Boolean(user?.settings?.musicEnabled),
@@ -208,6 +214,51 @@ export default function SettingsPanel({ user }) {
         <Save className="w-4 h-4" />
         {saving ? "Saving..." : "Save Settings"}
       </button>
+
+      {user && (
+        <div className="pt-4 border-t border-white/10 space-y-3">
+          <p className="text-xs uppercase tracking-widest font-black text-red-300">
+            Data & Account Management
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={async () => {
+                if (!window.confirm("Clear all your notifications?")) return;
+                const res = await clearMyNotificationsAction();
+                setSavedMsg(res.ok ? "All notifications cleared!" : res.error || "Failed.");
+                setTimeout(() => setSavedMsg(""), 2500);
+              }}
+              className="py-3 px-4 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 text-xs font-bold text-slate-200 flex items-center justify-center gap-2"
+            >
+              <BellOff className="w-4 h-4 text-amber-300" />
+              Clear Notifications
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    "PERMANENTLY DELETE your Ludo Royal account, wallet, stats & history? This cannot be undone!"
+                  )
+                )
+                  return;
+                const res = await deleteMyAccountAction();
+                if (res.ok) {
+                  router.push("/");
+                  router.refresh();
+                } else {
+                  setSavedMsg(res.error || "Could not delete account.");
+                }
+              }}
+              className="py-3 px-4 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-xs font-extrabold text-red-300 flex items-center justify-center gap-2"
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete My Account
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

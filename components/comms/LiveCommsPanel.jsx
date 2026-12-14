@@ -9,6 +9,7 @@ import {
   PhoneCall,
   PhoneOff,
   Send,
+  Trash2,
   Volume2,
   VolumeX,
   X,
@@ -23,6 +24,7 @@ import {
   sendRtcSignalAction,
   setVoicePresenceAction,
 } from "@/actions/live-comms";
+import { deleteMyChatMessageAction } from "@/actions/delete-actions";
 
 const QUICK_MESSAGES = [
   "👋 Hello!",
@@ -894,6 +896,16 @@ export default function LiveCommsPanel({
     });
   }
 
+  async function handleDeleteChatMsg(messageId) {
+    if (!window.confirm("Delete this message?")) return;
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    await deleteMyChatMessageAction({
+      channelType,
+      channelId: normalizedChannelId,
+      messageId,
+    });
+  }
+
   return (
     <>
       {/* Hidden Remote Peer Audio Players */}
@@ -1118,6 +1130,17 @@ export default function LiveCommsPanel({
                               <span className="text-[11px] font-extrabold text-gold-300">
                                 {isMe ? "You" : m.username}
                               </span>
+                              {isMe && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteChatMsg(m.id)}
+                                  className="text-red-300/75 hover:text-red-300 p-0.5"
+                                  title="Delete message"
+                                  aria-label="Delete message"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
                             </div>
                             <p className="break-words">{m.message}</p>
                           </div>

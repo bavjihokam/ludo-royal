@@ -12,6 +12,7 @@ import {
   KeyRound,
   Play,
   Share2,
+  Trash2,
   UserMinus,
   Users,
   Wifi,
@@ -21,6 +22,7 @@ import AvatarBadge from "@/components/common/AvatarBadge";
 import LiveCommsPanel from "@/components/comms/LiveCommsPanel";
 import { COLOR_THEMES } from "@/lib/game-rules";
 import { soundManager } from "@/lib/sound";
+import { deleteHostedRoomAction } from "@/actions/delete-actions";
 import {
   addBotToRoomAction,
   createRoomAction,
@@ -330,6 +332,23 @@ export default function LobbyClient({ user, friends = [] }) {
     setActiveRoom(null);
   }
 
+  async function handleDeleteRoom() {
+    if (!activeRoom) return;
+    if (!window.confirm(`Close and permanently delete Room ${activeRoom.roomCode}?`)) return;
+    soundManager.play("click");
+    const res = await deleteHostedRoomAction(activeRoom.roomCode);
+    if (res?.ok) {
+      if (connected && socketRef.current) {
+        socketRef.current.emit("room:leave", { roomCode: activeRoom.roomCode });
+      }
+      setActiveRoom(null);
+      setStatusMsg(`Room ${activeRoom.roomCode} deleted.`);
+      setTimeout(() => setStatusMsg(""), 2500);
+    } else if (res?.error) {
+      setErrorMsg(res.error);
+    }
+  }
+
   async function handleStartMatch() {
     if (!activeRoom) return;
     soundManager.play("click");
@@ -623,13 +642,25 @@ export default function LobbyClient({ user, friends = [] }) {
 
           {/* Host Controls */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleLeaveRoom}
-              className="px-4 py-3 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 text-xs font-bold text-slate-200"
-            >
-              Leave Room
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleLeaveRoom}
+                className="px-4 py-3 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 text-xs font-bold text-slate-200"
+              >
+                Leave Room
+              </button>
+              {isHost && (
+                <button
+                  type="button"
+                  onClick={handleDeleteRoom}
+                  className="px-3.5 py-3 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-xs font-bold text-red-300 flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Room
+                </button>
+              )}
+            </div>
 
             {isHost ? (
               <button

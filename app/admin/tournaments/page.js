@@ -4,6 +4,8 @@ import { getCurrentAdmin } from "@/lib/admin-auth";
 import { hasPermission } from "@/lib/admin-rbac";
 import { listTournaments } from "@/lib/tournament-service";
 import { adminCancelTournamentAction, adminCreateTournamentAction } from "@/actions/features";
+import { deleteTournamentAdminAction } from "@/actions/delete-actions";
+import ConfirmDeleteButton from "@/components/common/ConfirmDeleteButton";
 
 export const dynamic = "force-dynamic";
 
@@ -122,21 +124,28 @@ export default async function AdminTournamentsPage() {
                 {t.champion ? ` • Champion: ${t.champion.username}` : ""}
               </p>
             </div>
-            {t.status === "open" || t.status === "active" ? (
-              <form
-                action={async () => {
-                  "use server";
-                  await adminCancelTournamentAction(t.tournamentId);
-                }}
-              >
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 rounded-lg bg-red-500/20 border border-red-400/40 text-red-200 text-xs font-bold"
+            <div className="flex items-center gap-2">
+              {t.status === "open" || t.status === "active" ? (
+                <form
+                  action={async () => {
+                    "use server";
+                    await adminCancelTournamentAction(t.tournamentId);
+                  }}
                 >
-                  Cancel Cup
-                </button>
-              </form>
-            ) : null}
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold"
+                  >
+                    Cancel Cup
+                  </button>
+                </form>
+              ) : null}
+              <ConfirmDeleteButton
+                action={deleteTournamentAdminAction.bind(null, t.tournamentId)}
+                confirmMessage={`Permanently delete tournament "${t.title}"?`}
+                label="Delete"
+              />
+            </div>
           </div>
         ))}
       </div>

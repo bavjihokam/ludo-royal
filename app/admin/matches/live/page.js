@@ -4,6 +4,8 @@ import { Eye, Radio } from "lucide-react";
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { hasPermission } from "@/lib/admin-rbac";
 import { getDb } from "@/lib/mongodb";
+import ConfirmDeleteButton from "@/components/common/ConfirmDeleteButton";
+import { deleteMatchAdminAction } from "@/actions/delete-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -90,13 +92,23 @@ export default async function AdminLiveMatchesPage() {
                     </p>
                   </div>
 
-                  <Link
-                    href={`/admin/matches/${m.matchId}`}
-                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-royal-950 font-black text-xs flex items-center gap-1.5 shrink-0 shadow"
-                  >
-                    <Eye className="w-4 h-4" />
-                    WATCH LIVE
-                  </Link>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link
+                      href={`/admin/matches/${m.matchId}`}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-royal-950 font-black text-xs flex items-center gap-1.5 shrink-0 shadow"
+                    >
+                      <Eye className="w-4 h-4" />
+                      WATCH LIVE
+                    </Link>
+                    {hasPermission(admin, "matches:moderate") && (
+                      <ConfirmDeleteButton
+                        action={deleteMatchAdminAction.bind(null, m.matchId)}
+                        confirmMessage={`Delete live match ${m.matchId} permanently?`}
+                        iconOnly={true}
+                        label="Delete Match"
+                      />
+                    )}
+                  </div>
                 </div>
 
                 {/* 4 Players Grid */}

@@ -3,6 +3,11 @@ import { redirect } from "next/navigation";
 import { Clock, History, Swords, Trophy } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
+import ConfirmDeleteButton from "@/components/common/ConfirmDeleteButton";
+import {
+  clearAllGameHistoryAction,
+  deleteGameHistoryItemAction,
+} from "@/actions/delete-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,14 +32,23 @@ export default async function HistoryPage() {
 
   return (
     <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-black text-white flex items-center gap-2">
-          <History className="w-6 h-6 text-emerald-400" />
-          Game History
-        </h1>
-        <p className="text-xs text-slate-400">
-          Persistent record of your completed Ludo Royal matches
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black text-white flex items-center gap-2">
+            <History className="w-6 h-6 text-emerald-400" />
+            Game History
+          </h1>
+          <p className="text-xs text-slate-400">
+            Persistent record of your completed Ludo Royal matches
+          </p>
+        </div>
+        {docs.length > 0 && (
+          <ConfirmDeleteButton
+            action={clearAllGameHistoryAction}
+            confirmMessage="Clear your entire game history list? (Your career stats and leaderboard points will remain.)"
+            label="Clear All History"
+          />
+        )}
       </div>
 
       {docs.length === 0 ? (
@@ -97,6 +111,12 @@ export default async function HistoryPage() {
                   <Clock className="w-3.5 h-3.5 text-blue-400" />
                   {formatDuration(item.durationSec)}
                 </span>
+                <ConfirmDeleteButton
+                  action={deleteGameHistoryItemAction.bind(null, String(item._id))}
+                  confirmMessage="Delete this match from your history?"
+                  iconOnly={true}
+                  label="Delete History Entry"
+                />
               </div>
             </div>
           ))}

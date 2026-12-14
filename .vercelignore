@@ -1,0 +1,8 @@
+node_modules
+.next
+data
+cache
+android-app
+.env
+.env.*
+*.log

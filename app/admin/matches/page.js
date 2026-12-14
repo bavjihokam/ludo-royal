@@ -4,6 +4,8 @@ import { Eye, Film, Gamepad2, Search } from "lucide-react";
 import { getCurrentAdmin } from "@/lib/admin-auth";
 import { hasPermission } from "@/lib/admin-rbac";
 import { getDb } from "@/lib/mongodb";
+import ConfirmDeleteButton from "@/components/common/ConfirmDeleteButton";
+import { deleteMatchAdminAction } from "@/actions/delete-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -157,6 +159,14 @@ export default async function AdminAllMatchesPage({ searchParams }) {
                   <Film className="w-3.5 h-3.5" />
                   Replay
                 </Link>
+                {hasPermission(admin, "matches:moderate") && (
+                  <ConfirmDeleteButton
+                    action={deleteMatchAdminAction.bind(null, m.matchId)}
+                    confirmMessage={`Permanently delete match ${m.matchId} and its replay logs?`}
+                    iconOnly={true}
+                    label="Delete Match"
+                  />
+                )}
               </div>
             </div>
           ))

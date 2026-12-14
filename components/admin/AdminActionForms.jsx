@@ -13,8 +13,18 @@ import {
   RotateCcw,
   Save,
   Shield,
+  Trash2,
   Undo2,
 } from "lucide-react";
+import {
+  deleteAdminUserAction,
+  deletePaymentOrderAdminAction,
+  deleteReportAdminAction,
+  deleteRewardAdminAction,
+  deleteStoreProductAdminAction,
+  deleteTestRoomAdminAction,
+  deleteUserAdminAction,
+} from "@/actions/delete-actions";
 import {
   approveUtrOrderAdminAction,
   broadcastAnnouncementAction,
@@ -56,6 +66,15 @@ export function AdminUsersClient({ users = [], canManage = false }) {
     const res = await restoreUserAdminAction(userId);
     setBusyId(null);
     setMsg(res.ok ? `Restored ${username}` : res.error);
+    router.refresh();
+  }
+
+  async function handleDeleteUser(userId, username) {
+    if (!window.confirm(`PERMANENTLY DELETE user "${username}" and all their data? This cannot be undone!`)) return;
+    setBusyId(userId);
+    const res = await deleteUserAdminAction(userId);
+    setBusyId(null);
+    setMsg(res.ok ? `Deleted user ${username}` : res.error);
     router.refresh();
   }
 
@@ -103,7 +122,7 @@ export function AdminUsersClient({ users = [], canManage = false }) {
                 <td className="py-3 px-4 text-slate-300">
                   {u.stats.wins}W / {u.stats.matches}M • {u.rewardsClaimed} rewards
                 </td>
-                <td className="py-3 px-4 text-right whitespace-nowrap">
+                <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                   {canManage &&
                     (u.isBanned ? (
                       <button
@@ -120,12 +139,24 @@ export function AdminUsersClient({ users = [], canManage = false }) {
                         type="button"
                         disabled={busyId === u.id}
                         onClick={() => handleSuspend(u.id, u.username)}
-                        className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 font-bold inline-flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold inline-flex items-center gap-1"
                       >
                         <Ban className="w-3.5 h-3.5" />
                         Suspend
                       </button>
                     ))}
+                  {canManage && (
+                    <button
+                      type="button"
+                      disabled={busyId === u.id}
+                      onClick={() => handleDeleteUser(u.id, u.username)}
+                      className="px-2.5 py-1.5 rounded-lg bg-red-600/25 border border-red-500/40 text-red-300 font-bold inline-flex items-center gap-1"
+                      title="Delete User"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -164,6 +195,15 @@ export function AdminTestRoomsClient({ testRooms = [] }) {
     const res = await resetTestMatchAdminAction(matchId);
     setBusy(false);
     setMsg(res.ok ? "Test room reset!" : res.error);
+    router.refresh();
+  }
+
+  async function handleDeleteTestRoom(matchId, roomCode) {
+    if (!window.confirm(`Delete TEST ROOM ${roomCode || matchId}?`)) return;
+    setBusy(true);
+    const res = await deleteTestRoomAdminAction(matchId);
+    setBusy(false);
+    setMsg(res.ok ? `Deleted test room ${roomCode || matchId}` : res.error);
     router.refresh();
   }
 
@@ -251,6 +291,15 @@ export function AdminTestRoomsClient({ testRooms = [] }) {
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset
               </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleDeleteTestRoom(r.matchId, r.roomCode)}
+                className="px-3 py-1.5 rounded-xl bg-red-600/25 border border-red-500/40 text-red-300 text-xs font-bold flex items-center gap-1"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete
+              </button>
             </div>
           </div>
         ))}
@@ -292,6 +341,15 @@ export function AdminPaymentsClient({ orders = [], canRefund = false }) {
     const res = await refundOrderAdminAction(orderId, reason);
     setBusyId(null);
     setMsg(res.ok ? `Refunded ${orderId} (Ref: ${res.refundId})` : res.error);
+    router.refresh();
+  }
+
+  async function handleDeleteOrder(orderId) {
+    if (!window.confirm(`Permanently delete payment order ${orderId}?`)) return;
+    setBusyId(orderId);
+    const res = await deletePaymentOrderAdminAction(orderId);
+    setBusyId(null);
+    setMsg(res.ok ? `Deleted order ${orderId}.` : res.error);
     router.refresh();
   }
 
@@ -373,6 +431,17 @@ export function AdminPaymentsClient({ orders = [], canRefund = false }) {
                       Refund
                     </button>
                   )}
+                  {canRefund && (
+                    <button
+                      type="button"
+                      disabled={busyId === o.orderId}
+                      onClick={() => handleDeleteOrder(o.orderId)}
+                      className="px-2.5 py-1.5 rounded-lg bg-red-600/25 border border-red-500/40 text-red-300 font-bold inline-flex items-center gap-1"
+                      title="Delete Order"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -395,6 +464,13 @@ export function AdminRewardsClient({ rewards = [], canManage = false }) {
     const v = values[rewardKey];
     const res = await updateRewardAdminAction({ rewardKey, coins: v.coins, active: v.active });
     setMsg(res.ok ? `Saved ${rewardKey}` : res.error);
+    router.refresh();
+  }
+
+  async function handleDeleteReward(rewardKey, title) {
+    if (!window.confirm(`Delete reward "${title}" (${rewardKey})?`)) return;
+    const res = await deleteRewardAdminAction(rewardKey);
+    setMsg(res.ok ? `Deleted reward ${rewardKey}` : res.error);
     router.refresh();
   }
 
@@ -446,13 +522,23 @@ export function AdminRewardsClient({ rewards = [], canManage = false }) {
                   className="accent-emerald-400"
                 />
                 {canManage && (
-                  <button
-                    type="button"
-                    onClick={() => save(r.rewardKey)}
-                    className="px-2.5 py-1.5 rounded-lg bg-gold-400 text-royal-950 font-black text-xs"
-                  >
-                    Save
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => save(r.rewardKey)}
+                      className="px-2.5 py-1.5 rounded-lg bg-gold-400 text-royal-950 font-black text-xs"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteReward(r.rewardKey, r.title)}
+                      className="p-1.5 rounded-lg bg-red-600/25 border border-red-500/40 text-red-300"
+                      title="Delete Reward"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -480,6 +566,13 @@ export function AdminStoreClient({ products = [], canManage = false }) {
   async function handleToggle(productId, active) {
     const res = await toggleStoreProductAdminAction(productId, !active);
     setMsg(res.ok ? "Updated product status." : res.error);
+    router.refresh();
+  }
+
+  async function handleDeleteProduct(productId, name) {
+    if (!window.confirm(`Delete store product "${name}"?`)) return;
+    const res = await deleteStoreProductAdminAction(productId);
+    setMsg(res.ok ? `Deleted product "${name}".` : res.error);
     router.refresh();
   }
 
@@ -554,15 +647,25 @@ export function AdminStoreClient({ products = [], canManage = false }) {
               </p>
             </div>
             {canManage && (
-              <button
-                type="button"
-                onClick={() => handleToggle(p.productId, p.active)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  p.active ? "bg-red-500/20 text-red-300" : "bg-emerald-500/20 text-emerald-300"
-                }`}
-              >
-                {p.active ? "Disable" : "Enable"}
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggle(p.productId, p.active)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                    p.active ? "bg-amber-500/20 text-amber-200" : "bg-emerald-500/20 text-emerald-300"
+                  }`}
+                >
+                  {p.active ? "Disable" : "Enable"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteProduct(p.productId, p.name)}
+                  className="p-1.5 rounded-lg bg-red-600/25 border border-red-500/40 text-red-300"
+                  title="Delete Product"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             )}
           </div>
         ))}
@@ -579,6 +682,13 @@ export function AdminReportsClient({ reports = [], canManage = false }) {
   async function update(id, status) {
     const res = await updateReportStatusAdminAction(id, status, `Marked ${status}`);
     setMsg(res.ok ? `Report updated to ${status}` : res.error);
+    router.refresh();
+  }
+
+  async function handleDeleteReport(id) {
+    if (!window.confirm("Delete this report permanently?")) return;
+    const res = await deleteReportAdminAction(id);
+    setMsg(res.ok ? "Report deleted." : res.error);
     router.refresh();
   }
 
@@ -615,21 +725,33 @@ export function AdminReportsClient({ reports = [], canManage = false }) {
                 </Link>
               )}
             </div>
-            {canManage && r.status === "open" && (
-              <div className="flex gap-2">
+            {canManage && (
+              <div className="flex items-center gap-2">
+                {r.status === "open" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => update(r.id, "resolved")}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"
+                    >
+                      Resolve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => update(r.id, "dismissed")}
+                      className="px-3 py-1.5 rounded-lg bg-slate-700 text-slate-200 text-xs font-bold"
+                    >
+                      Dismiss
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
-                  onClick={() => update(r.id, "resolved")}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold"
+                  onClick={() => handleDeleteReport(r.id)}
+                  className="p-1.5 rounded-lg bg-red-600/25 border border-red-500/40 text-red-300"
+                  title="Delete Report"
                 >
-                  Resolve
-                </button>
-                <button
-                  type="button"
-                  onClick={() => update(r.id, "dismissed")}
-                  className="px-3 py-1.5 rounded-lg bg-slate-700 text-slate-200 text-xs font-bold"
-                >
-                  Dismiss
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
@@ -657,6 +779,13 @@ export function AdminRolesClient({ admins = [], currentAdminId }) {
   async function handleRoleChange(adminId, roleKey) {
     const res = await updateAdminUserRoleAction(adminId, roleKey);
     setMsg(res.ok ? `Role updated to ${roleKey}` : res.error);
+    router.refresh();
+  }
+
+  async function handleDeleteAdmin(adminId, username) {
+    if (!window.confirm(`Delete administrator account "${username}"?`)) return;
+    const res = await deleteAdminUserAction(adminId);
+    setMsg(res.ok ? `Deleted admin ${username}` : res.error);
     router.refresh();
   }
 
@@ -722,18 +851,30 @@ export function AdminRolesClient({ admins = [], currentAdminId }) {
               <p className="text-sm font-bold text-white">{a.username}</p>
               <p className="text-xs text-slate-400">{a.email}</p>
             </div>
-            <select
-              disabled={a.id === currentAdminId}
-              value={a.roleKey}
-              onChange={(e) => handleRoleChange(a.id, e.target.value)}
-              className="rounded-xl bg-royal-950 border border-white/15 px-3 py-2 text-xs font-bold text-gold-300"
-            >
-              {VALID_ADMIN_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2">
+              <select
+                disabled={a.id === currentAdminId}
+                value={a.roleKey}
+                onChange={(e) => handleRoleChange(a.id, e.target.value)}
+                className="rounded-xl bg-royal-950 border border-white/15 px-3 py-2 text-xs font-bold text-gold-300"
+              >
+                {VALID_ADMIN_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+              {a.id !== currentAdminId && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteAdmin(a.id, a.username)}
+                  className="p-2 rounded-xl bg-red-600/25 border border-red-500/40 text-red-300"
+                  title="Delete Admin"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
         ))}
       </div>
