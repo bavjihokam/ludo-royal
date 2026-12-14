@@ -8,7 +8,7 @@ import { registerAction } from "@/actions/auth";
 import { AVATARS } from "@/lib/validation";
 import { soundManager } from "@/lib/sound";
 
-export default function RegisterForm() {
+export default function RegisterForm({ initialRef = "" }) {
   const router = useRouter();
   const [avatar, setAvatar] = useState("crown");
   const [loading, setLoading] = useState(false);
@@ -119,6 +119,7 @@ export default function RegisterForm() {
           <input
             name="referralCode"
             type="text"
+            defaultValue={initialRef}
             maxLength={16}
             placeholder="LR-XXXXXX"
             className="w-full rounded-xl bg-royal-950 border border-white/15 px-4 py-2.5 text-sm font-mono text-gold-300 uppercase focus:outline-none focus:border-gold-400"

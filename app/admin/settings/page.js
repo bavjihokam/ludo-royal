@@ -4,7 +4,9 @@ import { getCurrentAdmin } from "@/lib/admin-auth";
 import { hasPermission } from "@/lib/admin-rbac";
 import { getDb } from "@/lib/mongodb";
 import { ensureDefaultPlatformData } from "@/lib/seed-defaults";
+import { getLiveOpsConfig } from "@/lib/live-ops";
 import { AdminSettingsClient } from "@/components/admin/AdminActionForms";
+import AdminLiveOpsForm from "@/components/admin/AdminLiveOpsForm";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,11 @@ export default async function AdminSettingsPage() {
 
   await ensureDefaultPlatformData();
   const db = await getDb();
-  const doc = (await db.collection("platform_settings").findOne({ key: "global" })) || {};
+  const [docRaw, liveOps] = await Promise.all([
+    db.collection("platform_settings").findOne({ key: "global" }),
+    getLiveOpsConfig(),
+  ]);
+  const doc = docRaw || {};
 
   const settings = {
     maintenanceMode: Boolean(doc.maintenanceMode),
@@ -43,6 +49,7 @@ export default async function AdminSettingsPage() {
           Configure UPI payment gateway provider, maintenance notices & system announcements
         </p>
       </div>
+      <AdminLiveOpsForm initialOps={liveOps} />
       <AdminSettingsClient settings={settings} />
     </div>
   );

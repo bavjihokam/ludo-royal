@@ -8,6 +8,7 @@ import { getCurrentUser, requireSessionFast, requireUser } from "@/lib/auth";
 import { getSeatColors } from "@/lib/game-rules";
 import {
   applyTokenMove,
+  applyTurnTimeout,
   createInitialGameState,
   getActivePlayer,
   rollDiceForState,
@@ -362,6 +363,59 @@ export async function runBotStepServerAction(matchId) {
     }
 
     return { ok: true, state: nextState, gameFinished };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+export async function enforceTurnTimeoutAction(matchId) {
+  try {
+    const user = await requireSessionFast();
+    const db = await getDb();
+    const doc = await db.collection("matches").findOne(
+      { matchId },
+      { projection: { gameState: 1, players: 1, roomCode: 1 } }
+    );
+    if (!doc || !doc.gameState || doc.gameState.status !== "active") {
+      return { ok: false, error: "Match not active." };
+    }
+    const isParticipant = doc.players.some((p) => String(p.userId) === user.id);
+    if (!isParticipant) return { ok: false, error: "Unauthorized." };
+
+    const res = applyTurnTimeout(doc.gameState, chooseAIMove);
+    if (!res.ok) return res;
+
+    // Atomic sequence check prevents concurrent double-timeout from multiple clients
+    const upd = await db.collection("matches").updateOne(
+      { matchId, "gameState.moveSeq": doc.gameState.moveSeq },
+      {
+        $set: {
+          status: res.state.status,
+          gameState: res.state,
+          winnerId: res.state.winnerId || null,
+          rankings: res.state.rankings || [],
+          turnCount: res.state.turnNumber,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (upd.modifiedCount === 0) {
+      const latest = await db.collection("matches").findOne(
+        { matchId },
+        { projection: { gameState: 1 } }
+      );
+      return { ok: true, state: latest?.gameState || res.state, raceSkipped: true };
+    }
+
+    if (res.gameFinished) {
+      await recordCompletedMatch(res.state, { roomCode: doc.roomCode });
+      revalidatePath("/leaderboard");
+      revalidatePath("/history");
+      revalidatePath("/profile");
+    }
+
+    return { ok: true, state: res.state, gameFinished: res.gameFinished, afkConverted: res.afkConverted };
   } catch (err) {
     return { ok: false, error: err.message };
   }

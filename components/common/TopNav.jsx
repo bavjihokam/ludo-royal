@@ -32,14 +32,19 @@ export default function TopNav({ user }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Hide player nav inside full-screen game matches AND the separate Admin application
-  if (pathname && (pathname.startsWith("/game/") || pathname.startsWith("/admin"))) {
+  // Hide player nav inside full-screen game matches, offline arena & the separate Admin application
+  if (
+    pathname &&
+    (pathname.startsWith("/game/") || pathname.startsWith("/admin") || pathname.startsWith("/offline"))
+  ) {
     return null;
   }
 
   const navLinks = [
     { href: "/", label: "Home", icon: Crown },
     { href: "/lobby", label: "Lobby", icon: Gamepad2 },
+    { href: "/season-pass", label: "Season", icon: Trophy },
+    { href: "/clubs", label: "Clubs", icon: Shield },
     { href: "/rewards", label: "Rewards", icon: Gift },
     { href: "/store", label: "Store", icon: ShoppingBag },
     { href: "/wallet", label: "Wallet", icon: Coins },
@@ -47,6 +52,7 @@ export default function TopNav({ user }) {
     { href: "/leaderboard", label: "Ranks", icon: Trophy },
     { href: "/friends", label: "Friends", icon: Users },
     { href: "/history", label: "History", icon: History },
+    { href: "/offline", label: "Offline", icon: Gamepad2 },
     { href: "/profile", label: "Profile", icon: User },
     { href: "/settings", label: "Settings", icon: Settings },
   ];

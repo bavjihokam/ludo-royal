@@ -22,13 +22,16 @@ import {
   WifiOff,
 } from "lucide-react";
 import LudoBoard from "./LudoBoard";
+import WinnerShareCard from "./WinnerShareCard";
 import RoyalDice from "@/components/dice/RoyalDice";
 import AvatarBadge from "@/components/common/AvatarBadge";
+import ConfettiOverlay from "@/components/common/ConfettiOverlay";
 import LiveCommsPanel from "@/components/comms/LiveCommsPanel";
 import { COLOR_THEMES } from "@/lib/game-rules";
 import { getProfileFrameRing } from "@/lib/cosmetics";
 import { soundManager } from "@/lib/sound";
 import {
+  enforceTurnTimeoutAction,
   moveTokenServerAction,
   rollDiceServerAction,
   runBotStepServerAction,
@@ -49,6 +52,8 @@ function CornerPlayerPill({
   isSpeaking = false,
   targetTokens = 4,
   align = "left",
+  secondsLeft = 0,
+  totalTurnSec = 20,
 }) {
   const theme = COLOR_THEMES[color] || COLOR_THEMES.red;
   if (!player) {
@@ -63,6 +68,11 @@ function CornerPlayerPill({
     );
   }
 
+  const showRing = isTurn && secondsLeft > 0 && totalTurnSec > 0;
+  const pct = showRing ? Math.max(0, Math.min(1, secondsLeft / totalTurnSec)) : 1;
+  const ringStroke = secondsLeft <= 5 ? "#EF4444" : secondsLeft <= 9 ? "#F59E0B" : "#FACC15";
+  const circumference = 2 * Math.PI * 18;
+
   return (
     <div
       className={`rounded-xl px-2.5 py-1.5 border transition flex items-center gap-2 min-w-0 ${
@@ -75,7 +85,29 @@ function CornerPlayerPill({
             : "bg-royal-900/85 border-white/10"
       }`}
     >
-      <AvatarBadge avatar={player.avatar} size="xs" online={player.isConnected !== false} />
+      <div className="relative shrink-0">
+        <AvatarBadge avatar={player.avatar} size="xs" online={player.isConnected !== false} />
+        {showRing && (
+          <svg
+            className="pointer-events-none absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] -rotate-90"
+            viewBox="0 0 40 40"
+          >
+            <circle cx="20" cy="20" r="18" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="3" />
+            <circle
+              cx="20"
+              cy="20"
+              r="18"
+              fill="none"
+              stroke={ringStroke}
+              strokeWidth="3"
+              strokeDasharray={circumference}
+              strokeDashoffset={circumference * (1 - pct)}
+              strokeLinecap="round"
+              style={{ transition: "stroke-dashoffset 0.45s linear" }}
+            />
+          </svg>
+        )}
+      </div>
       <div className="min-w-0 flex-1">
         <p className="text-xs sm:text-sm font-extrabold text-white truncate flex items-center gap-1">
           {align === "right" && <span className="flex-1" />}
@@ -94,6 +126,8 @@ function CornerPlayerPill({
         </p>
         <p className="text-[11px] text-slate-300 font-semibold">
           🏠 {player.finishedCount}/{targetTokens} • ⚔️ {player.captures}
+          {player.missedTurns > 0 && !player.isBot ? ` • ⚠️${player.missedTurns}/3` : ""}
+          {showRing ? ` • ${secondsLeft}s` : ""}
         </p>
       </div>
     </div>
@@ -133,10 +167,14 @@ export default function GameArena({ initialMatch, currentUser }) {
   const [rematchOffer, setRematchOffer] = useState(
     initialMatch.rematchMatchId ? { newMatchId: initialMatch.rematchMatchId, requestedBy: "Opponent" } : null
   );
+  const [smartAutoMove, setSmartAutoMove] = useState(true);
+  const [confettiState, setConfettiState] = useState({ key: 0, intensity: "big" });
 
   const socketRef = useRef(null);
   const commsControlsRef = useRef(null);
   const botBusyRef = useRef(false);
+  const timeoutBusyRef = useRef(false);
+  const lastConfettiSeqRef = useRef(0);
   const seenReactionIdsRef = useRef(new Set());
 
   const spawnFloatingReaction = useCallback((reaction) => {
@@ -153,7 +191,27 @@ export default function GameArena({ initialMatch, currentUser }) {
 
   useEffect(() => {
     setSoundOn(soundManager.getPrefs().soundEnabled);
-  }, []);
+    try {
+      const savedAuto = localStorage.getItem("lr_smart_automove");
+      if (savedAuto === "0") setSmartAutoMove(false);
+      else if (currentUser.settings?.autoMoveSingle === false && savedAuto !== "1") setSmartAutoMove(false);
+    } catch {
+      // ignore storage errors
+    }
+  }, [currentUser.settings?.autoMoveSingle]);
+
+  // Trigger Royal Confetti on Win or Home Entry
+  useEffect(() => {
+    if (!gameState?.moveSeq || gameState.moveSeq === lastConfettiSeqRef.current) return;
+    const evType = gameState.lastEvent?.type;
+    if (evType === "GAME_WON" || gameState.status === "finished") {
+      lastConfettiSeqRef.current = gameState.moveSeq;
+      setConfettiState({ key: Date.now(), intensity: "big" });
+    } else if (evType === "TOKEN_HOME") {
+      lastConfettiSeqRef.current = gameState.moveSeq;
+      setConfettiState({ key: Date.now(), intensity: "mini" });
+    }
+  }, [gameState?.moveSeq, gameState?.lastEvent?.type, gameState?.status]);
 
   // Socket.IO Connection for Online / Private / Quick Modes (with Serverless Cloud Sync Fallback)
   const [cloudPolling, setCloudPolling] = useState(false);
@@ -263,7 +321,8 @@ export default function GameArena({ initialMatch, currentUser }) {
     return () => clearInterval(id);
   }, [isRealtimeMode, socketConnected, cloudPolling, matchId, spawnFloatingReaction]);
 
-  // Countdown Timer Display
+  // Countdown Timer Display + Automatic Server-Authoritative AFK Timeout Enforcement
+  const totalTurnSec = Math.max(10, Math.round((gameState?.turnTimeoutMs || 20000) / 1000));
   useEffect(() => {
     if (!gameState?.turnDeadline || gameState.status !== "active") {
       setSecondsLeft(0);
@@ -272,11 +331,25 @@ export default function GameArena({ initialMatch, currentUser }) {
     const update = () => {
       const rem = Math.max(0, Math.ceil((gameState.turnDeadline - Date.now()) / 1000));
       setSecondsLeft(rem);
+      if (rem === 0 && isRealtimeMode && !timeoutBusyRef.current) {
+        timeoutBusyRef.current = true;
+        enforceTurnTimeoutAction(matchId)
+          .then((res) => {
+            if (res?.ok && res.state) {
+              setGameState((prev) => (res.state.moveSeq >= (prev?.moveSeq || 0) ? res.state : prev));
+            }
+          })
+          .finally(() => {
+            setTimeout(() => {
+              timeoutBusyRef.current = false;
+            }, 1200);
+          });
+      }
     };
     update();
     const id = setInterval(update, 500);
     return () => clearInterval(id);
-  }, [gameState?.turnDeadline, gameState?.status]);
+  }, [gameState?.turnDeadline, gameState?.status, isRealtimeMode, matchId]);
 
   // AI Turn Driver (runs in AI mode AND for bots inside serverless rooms when Socket.IO is offline)
   useEffect(() => {
@@ -371,23 +444,34 @@ export default function GameArena({ initialMatch, currentUser }) {
     [canMove, isRealtimeMode, socketConnected, matchId]
   );
 
-  // Auto-move when only 1 valid move exists and user preference is enabled
+  // Smart Auto-Move (Ludo King Style): auto-hops when only 1 legal move exists!
   useEffect(() => {
-    if (!canMove || !currentUser.settings?.autoMoveSingle) return;
+    if (!canMove || !smartAutoMove) return;
     if (gameState.validMoves && gameState.validMoves.length === 1) {
       const onlyToken = gameState.validMoves[0];
       const t = setTimeout(() => {
         handleSelectToken(onlyToken);
-      }, 420);
+      }, 300);
       return () => clearTimeout(t);
     }
   }, [
     canMove,
     gameState?.validMoves,
     gameState?.moveSeq,
-    currentUser.settings?.autoMoveSingle,
+    smartAutoMove,
     handleSelectToken,
   ]);
+
+  function toggleSmartAutoMove() {
+    const next = !smartAutoMove;
+    setSmartAutoMove(next);
+    soundManager.play("click");
+    try {
+      localStorage.setItem("lr_smart_automove", next ? "1" : "0");
+    } catch {
+      // ignore
+    }
+  }
 
   function toggleSound() {
     const next = !soundOn;
@@ -488,6 +572,7 @@ export default function GameArena({ initialMatch, currentUser }) {
 
   return (
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-royal-950 text-white flex flex-col justify-between">
+      <ConfettiOverlay triggerKey={confettiState.key} intensity={confettiState.intensity} />
       {/* Compact Full-Width Top Game Bar */}
       <header className="w-full max-w-full overflow-hidden px-2 py-2 bg-royal-900/95 border-b border-white/10 flex items-center justify-between gap-1.5 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -540,6 +625,18 @@ export default function GameArena({ initialMatch, currentUser }) {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={toggleSmartAutoMove}
+            className={`px-2 h-8 sm:h-9 rounded-xl border text-[10px] font-black flex items-center justify-center active:scale-95 transition ${
+              smartAutoMove
+                ? "bg-gold-500/20 border-gold-400/50 text-gold-300"
+                : "bg-royal-800 border-white/10 text-slate-400"
+            }`}
+            title="Smart Auto-Move (Auto-hop when only 1 valid move)"
+          >
+            ⚡Auto
+          </button>
           <button
             type="button"
             onClick={toggleSound}
@@ -674,6 +771,8 @@ export default function GameArena({ initialMatch, currentUser }) {
               isTurn={activePlayer?.color === "red" && gameState.status === "active"}
               isSpeaking={Boolean(byColor.red && commsStatus.speakingIds?.[String(byColor.red.userId)])}
               targetTokens={gameState.targetTokensToWin || 4}
+              secondsLeft={secondsLeft}
+              totalTurnSec={totalTurnSec}
               align="left"
             />
             <CornerPlayerPill
@@ -682,6 +781,8 @@ export default function GameArena({ initialMatch, currentUser }) {
               isTurn={activePlayer?.color === "green" && gameState.status === "active"}
               isSpeaking={Boolean(byColor.green && commsStatus.speakingIds?.[String(byColor.green.userId)])}
               targetTokens={gameState.targetTokensToWin || 4}
+              secondsLeft={secondsLeft}
+              totalTurnSec={totalTurnSec}
               align="right"
             />
           </div>
@@ -702,6 +803,8 @@ export default function GameArena({ initialMatch, currentUser }) {
               isTurn={activePlayer?.color === "blue" && gameState.status === "active"}
               isSpeaking={Boolean(byColor.blue && commsStatus.speakingIds?.[String(byColor.blue.userId)])}
               targetTokens={gameState.targetTokensToWin || 4}
+              secondsLeft={secondsLeft}
+              totalTurnSec={totalTurnSec}
               align="left"
             />
             <CornerPlayerPill
@@ -710,6 +813,8 @@ export default function GameArena({ initialMatch, currentUser }) {
               isTurn={activePlayer?.color === "yellow" && gameState.status === "active"}
               isSpeaking={Boolean(byColor.yellow && commsStatus.speakingIds?.[String(byColor.yellow.userId)])}
               targetTokens={gameState.targetTokensToWin || 4}
+              secondsLeft={secondsLeft}
+              totalTurnSec={totalTurnSec}
               align="right"
             />
           </div>
@@ -772,8 +877,8 @@ export default function GameArena({ initialMatch, currentUser }) {
                     <div
                       className="h-full transition-all duration-500 rounded-full"
                       style={{
-                        width: `${Math.min(100, (secondsLeft / 30) * 100)}%`,
-                        backgroundColor: secondsLeft <= 7 ? "#EF4444" : activeTheme.hex,
+                        width: `${Math.min(100, (secondsLeft / totalTurnSec) * 100)}%`,
+                        backgroundColor: secondsLeft <= 6 ? "#EF4444" : activeTheme.hex,
                       }}
                     />
                   </div>
@@ -960,6 +1065,24 @@ export default function GameArena({ initialMatch, currentUser }) {
                   {isRealtimeMode ? "Multiplayer Lobby" : "Leaderboard"}
                 </button>
               </div>
+
+              <WinnerShareCard
+                winnerName={
+                  gameState.winningTeam
+                    ? `Team ${gameState.winningTeam}`
+                    : gameState.rankings?.[0]?.username || "Champion"
+                }
+                mode={
+                  gameState.variant === "rush"
+                    ? "Rush Ludo"
+                    : gameState.variant === "team2v2"
+                      ? "2v2 Team Up"
+                      : "Classic Royal"
+                }
+                captures={gameState.rankings?.[0]?.captures || 0}
+                tokensHome={gameState.rankings?.[0]?.tokensHome || gameState.targetTokensToWin || 4}
+                referralCode={currentUser.playerId || ""}
+              />
             </div>
           </div>
         </div>

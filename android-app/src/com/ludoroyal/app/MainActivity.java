@@ -3,6 +3,7 @@ package com.ludoroyal.app;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -39,13 +40,19 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
 
     private static final String APP_URL = "https://ludo-royal-blue.vercel.app";
     private static final String ALLOWED_HOST = "ludo-royal-blue.vercel.app";
+    private static final int APP_VERSION_CODE = 4;
     private static final int REQ_AUDIO_PERMISSION = 1001;
 
     private FrameLayout rootContainer;
@@ -70,6 +77,7 @@ public class MainActivity extends Activity {
         setupKeyboardAndSystemInsets();
         configureWebView();
         registerNetworkMonitor();
+        checkForAppUpdates();
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -225,6 +233,29 @@ public class MainActivity extends Activity {
                 dp(48)
         );
         errorOverlay.addView(retryBtn, retryParams);
+
+        Button offlineBtn = new Button(this);
+        offlineBtn.setText("Play Offline Mode (No Internet)");
+        offlineBtn.setAllCaps(false);
+        offlineBtn.setTextSize(15f);
+        offlineBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        offlineBtn.setTextColor(Color.WHITE);
+        GradientDrawable offBg = new GradientDrawable();
+        offBg.setColor(Color.parseColor("#1E293B"));
+        offBg.setStroke(dp(1), Color.parseColor("#F5C451"));
+        offBg.setCornerRadius(dp(12));
+        offlineBtn.setBackground(offBg);
+        offlineBtn.setOnClickListener(v -> {
+            errorOverlay.setVisibility(View.GONE);
+            webView.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+            webView.loadUrl(APP_URL + "/offline");
+        });
+        LinearLayout.LayoutParams offParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48)
+        );
+        offParams.topMargin = dp(12);
+        errorOverlay.addView(offlineBtn, offParams);
 
         rootContainer.addView(errorOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -391,7 +422,12 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 pageLoadedOnce = true;
-                splashOverlay.setVisibility(View.GONE);
+                if (splashOverlay.getVisibility() == View.VISIBLE) {
+                    splashOverlay.animate().alpha(0f).setDuration(240).withEndAction(() -> {
+                        splashOverlay.setVisibility(View.GONE);
+                        splashOverlay.setAlpha(1f);
+                    }).start();
+                }
                 errorOverlay.setVisibility(View.GONE);
                 loadingBar.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
@@ -507,8 +543,70 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void checkForAppUpdates() {
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(APP_URL + "/api/app-version");
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(4000);
+                conn.setRequestMethod("GET");
+                if (conn.getResponseCode() != 200) return;
+
+                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+
+                JSONObject json = new JSONObject(sb.toString());
+                int latestCode = json.optInt("versionCode", APP_VERSION_CODE);
+                String latestName = json.optString("versionName", "");
+                String changelog = json.optString("changelog", "New features & improvements available.");
+                String downloadUrl = json.optString("downloadUrl", APP_URL);
+
+                if (latestCode > APP_VERSION_CODE) {
+                    runOnUiThread(() -> {
+                        if (isFinishing()) return;
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("Update Available (v" + latestName + ")")
+                                .setMessage(changelog)
+                                .setPositiveButton("Update Now", (d, w) -> {
+                                    try {
+                                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)));
+                                    } catch (Exception ignored) {
+                                    }
+                                })
+                                .setNegativeButton("Later", null)
+                                .show();
+                    });
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
     @Override
     public void onBackPressed() {
+        String currentUrl = webView != null ? webView.getUrl() : null;
+        if (currentUrl != null && currentUrl.contains("/game/")) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Leave Active Match?")
+                    .setMessage("Are you sure you want to go back? Your match will stay active until finished.")
+                    .setPositiveButton("Leave", (d, w) -> {
+                        if (webView != null && webView.canGoBack()) {
+                            webView.goBack();
+                        } else if (webView != null) {
+                            webView.loadUrl(APP_URL);
+                        }
+                    })
+                    .setNegativeButton("Stay in Match", null)
+                    .show();
+            return;
+        }
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
             return;

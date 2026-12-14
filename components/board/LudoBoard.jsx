@@ -48,6 +48,7 @@ export default function LudoBoard({
 }) {
   const boardStyles = getBoardThemeStyles(equipped?.boardTheme);
   const [animOverride, setAnimOverride] = useState(null);
+  const [burstFx, setBurstFx] = useState(null);
   const lastSeqRef = useRef(0);
 
   // Trigger smooth step-by-step hopping animation whenever server emits a new move
@@ -67,15 +68,28 @@ export default function LudoBoard({
         const coords = ev.stepPath[stepIdx];
         if (!coords) {
           setAnimOverride(null);
-          if (ev.type === "GAME_WON") soundManager.play("win");
-          else if (ev.type === "CAPTURE") soundManager.play("capture");
-          else if (ev.type === "TOKEN_HOME" || ev.type === "LANDED_SAFE") soundManager.play("safe");
+          const lastCell = ev.stepPath[ev.stepPath.length - 1];
+          if (ev.type === "GAME_WON") {
+            soundManager.play("win");
+            setBurstFx({ x: 7.5, y: 7.5, color: "#FACC15", emoji: "👑", id: Date.now() });
+          } else if (ev.type === "CAPTURE") {
+            soundManager.play("capture");
+            if (lastCell) {
+              setBurstFx({ x: lastCell[1] + 0.5, y: lastCell[0] + 0.5, color: "#EF4444", emoji: "💥", id: Date.now() });
+            }
+          } else if (ev.type === "TOKEN_HOME") {
+            soundManager.play("safe");
+            setBurstFx({ x: 7.5, y: 7.5, color: "#FDE047", emoji: "⭐", id: Date.now() });
+          } else if (ev.type === "LANDED_SAFE") {
+            soundManager.play("safe");
+          }
+          setTimeout(() => setBurstFx(null), 950);
           return;
         }
         setAnimOverride({ key, row: coords[0], col: coords[1] });
         soundManager.play("move");
         stepIdx += 1;
-        setTimeout(tick, 115);
+        setTimeout(tick, 105);
       };
 
       tick();
@@ -340,11 +354,23 @@ export default function LudoBoard({
             color={t.color}
             tokenIndex={t.tokenIndex}
             selectable={t.selectable}
+            isHopping={Boolean(animOverride && animOverride.key === t.key)}
             stackCount={t.stackCount}
             tokenSkin={equipped?.tokenSkin || null}
             onClick={onSelectToken}
           />
         ))}
+
+        {/* Capture / Home Entry Juicy Shockwave Burst */}
+        {burstFx && (
+          <g key={burstFx.id} transform={`translate(${burstFx.x}, ${burstFx.y})`} style={{ pointerEvents: "none" }}>
+            <circle cx={0} cy={0} r={0.95} fill="none" stroke={burstFx.color} strokeWidth={0.14} opacity={0.85} className="animate-ping" />
+            <circle cx={0} cy={0} r={0.55} fill={burstFx.color} opacity={0.28} />
+            <text x={0} y={0.22} textAnchor="middle" fontSize="0.85">
+              {burstFx.emoji}
+            </text>
+          </g>
+        )}
       </svg>
     </div>
   );

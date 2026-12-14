@@ -7,6 +7,8 @@ import { getDailyMissionsForUser } from "@/lib/missions-service";
 import RewardsClient from "@/components/rewards/RewardsClient";
 import RoyalSpinWheel from "@/components/rewards/RoyalSpinWheel";
 import DailyMissionsPanel from "@/components/rewards/DailyMissionsPanel";
+import PromoRedeemBox from "@/components/rewards/PromoRedeemBox";
+import ReferralInviteCard from "@/components/rewards/ReferralInviteCard";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +34,10 @@ export default async function RewardsPage() {
         </p>
       </div>
       <RoyalSpinWheel initialStatus={spinStatus} />
+      <div className="grid md:grid-cols-2 gap-4">
+        <PromoRedeemBox />
+        <ReferralInviteCard referralCode={user.playerId} />
+      </div>
       <DailyMissionsPanel initialMissions={missionStatus} />
       <RewardsClient data={data} />
     </main>

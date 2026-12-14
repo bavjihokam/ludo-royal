@@ -1,7 +1,9 @@
 import "./globals.css";
 import TopNav from "@/components/common/TopNav";
 import PwaRegister from "@/components/common/PwaRegister";
+import LiveOpsShell from "@/components/common/LiveOpsShell";
 import { getCurrentUser } from "@/lib/auth";
+import { getLiveOpsConfig } from "@/lib/live-ops";
 
 export const metadata = {
   title: "Ludo Royal — Real-Time Multiplayer Board Game",
@@ -27,14 +29,16 @@ export const viewport = {
 };
 
 export default async function RootLayout({ children }) {
-  const user = await getCurrentUser();
+  const [user, liveOps] = await Promise.all([getCurrentUser(), getLiveOpsConfig()]);
 
   return (
     <html lang="en">
       <body className="royal-bg min-h-screen antialiased selection:bg-gold-500/30 selection:text-gold-200">
         <PwaRegister />
         <TopNav user={user} />
-        <div className="min-h-[calc(100vh-4rem)] pb-20 xl:pb-0 overflow-x-hidden">{children}</div>
+        <LiveOpsShell liveOps={liveOps}>
+          <div className="min-h-[calc(100vh-4rem)] pb-20 xl:pb-0 overflow-x-hidden">{children}</div>
+        </LiveOpsShell>
       </body>
     </html>
   );

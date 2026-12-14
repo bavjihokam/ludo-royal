@@ -46,7 +46,12 @@
   4. **1-Tap Rematch, WhatsApp Room Share & Enhanced Android Haptics** (`actions/features.js`, `LobbyClient.jsx`, `GameArena.jsx`, `lib/sound.js`).
   5. **Player XP, Levels & 8 Achievement Badges** (`lib/progression.js`, `lib/leaderboard-service.js`, `app/profile/page.js`).
   6. **Royal Knockout Tournaments** (`lib/tournament-service.js`, `app/tournaments/page.js`, `app/admin/tournaments/page.js`) — 4P/8P live knockout brackets with automatic advancement, bot fill, Demo Coin prize pools & Admin Cup management.
-- [x] **Native Android APK Wrapper (`android-app/`):** Pure Java Android WebView APK (`LudoRoyal.apk`) with `RECORD_AUDIO` + WebRTC `onPermissionRequest` grant and Android 7–15 IME `WindowInsets` keyboard resize.
+- [x] **Native Android APK Wrapper (`android-app/`):** Pure Java Android WebView APK (`LudoRoyal.apk` v2.0.0) with Royal Splash Screen, `RECORD_AUDIO` + WebRTC `onPermissionRequest` grant, Android 7–15 IME `WindowInsets` keyboard resize, active match Back-Button guard, Offline Mode fallback button, and In-App Update Checker (`/api/app-version`).
+- [x] **Play Store Super-Upgrade Pack (4 Complete Modules):**
+  1. **Turn Timer + AFK Auto-Play + Smart Auto-Move + Juicy FX** (`lib/game-engine.js`, `actions/game.js`, `GameArena.jsx`, `LudoBoard.jsx`, `LudoToken.jsx`, `ConfettiOverlay.jsx`) — 20s SVG ring timer, server-verified AFK auto-play with 3-miss Bot Takeover, `⚡Auto` single-move auto-hop, capture shockwave bursts & Royal Confetti.
+  2. **Pure Offline Arena + Android APK v2.0.0** (`app/offline/page.js`, `OfflineGameClient.jsx`, `app/api/app-version/route.js`, `public/sw.js`, `android-app/`) — 100% client-side AI & Pass & Play offline engine + cached SW fallback + v2.0.0 signed APK.
+  3. **Promo Codes, 15-Tier Royal Season Pass, 1-Tap Referral + Winner Share Card & Royal Clubs** (`lib/promo-service.js`, `app/admin/promos/page.js`, `lib/season-pass-service.js`, `app/season-pass/page.js`, `lib/club-service.js`, `app/clubs/page.js`, `WinnerShareCard.jsx`, `ReferralInviteCard.jsx`).
+  4. **Admin Live Ops** (`lib/live-ops.js`, `actions/admin-ops.js`, `LiveOpsShell.jsx`, `AdminLiveOpsForm.jsx`) — Live global Announcement Ticker + Emergency Maintenance Mode switch (leaving `/admin/*` & `/offline` open).
 
 ---
 

@@ -13,12 +13,14 @@ import {
   KeyRound,
   Receipt,
   Settings,
+  Shield,
   ShoppingBag,
   Smartphone,
   Sparkles,
   Trophy,
   User,
   Users,
+  WifiOff,
   Zap,
 } from "lucide-react";
 import { createAIMatchAction, createLocalMatchAction } from "@/actions/game";
@@ -302,6 +304,69 @@ export default function HomeActionGrid({ user }) {
           </div>
           <span className="px-3 py-1.5 rounded-xl bg-purple-500 text-white font-black text-xs shrink-0">
             Spin
+          </span>
+        </Link>
+
+        <Link
+          href="/season-pass"
+          onClick={() => soundManager.play("click")}
+          className="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-sky-600/25 via-royal-900 to-royal-900 border border-sky-400/45 flex items-center justify-between gap-3 active:scale-[0.98] transition shadow-royal"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white flex items-center justify-center shrink-0">
+              <Crown className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] uppercase tracking-widest font-black text-sky-300">
+                SEASON 1 • 15 TIERS
+              </span>
+              <h3 className="text-base font-black text-white truncate">Royal Season Pass</h3>
+              <p className="text-xs text-slate-300 truncate">Free + VIP Track • Earn Coins Every Match</p>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-sky-500 text-royal-950 font-black text-xs shrink-0">
+            Open
+          </span>
+        </Link>
+
+        <Link
+          href="/clubs"
+          onClick={() => soundManager.play("click")}
+          className="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-emerald-600/25 via-royal-900 to-royal-900 border border-emerald-400/45 flex items-center justify-between gap-3 active:scale-[0.98] transition shadow-royal"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-royal-950 flex items-center justify-center shrink-0">
+              <Shield className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] uppercase tracking-widest font-black text-emerald-300">
+                CLANS • LIVE CHAT
+              </span>
+              <h3 className="text-base font-black text-white truncate">Royal Clubs</h3>
+              <p className="text-xs text-slate-300 truncate">Create or Join a Club & Climb Ranks</p>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-emerald-500 text-royal-950 font-black text-xs shrink-0">
+            Join
+          </span>
+        </Link>
+
+        <Link
+          href="/offline"
+          onClick={() => soundManager.play("click")}
+          className="sm:col-span-2 rounded-2xl p-3.5 sm:p-4 bg-royal-900/90 hover:bg-royal-800 border border-white/15 flex items-center justify-between gap-3 active:scale-[0.99] transition"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-800 border border-white/10 text-gold-300 flex items-center justify-center shrink-0">
+              <WifiOff className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-black text-white truncate">Offline Arena (No Internet Needed)</h3>
+              <p className="text-xs text-slate-400 truncate">Play VS AI or Pass & Play 100% locally in Classic, Rush & 2v2</p>
+            </div>
+          </div>
+          <span className="px-3 py-1.5 rounded-xl bg-royal-800 border border-gold-400/35 text-gold-300 font-black text-xs shrink-0">
+            Play Offline
           </span>
         </Link>
       </section>

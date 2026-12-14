@@ -1,5 +1,6 @@
-const CACHE_NAME = "ludo-royal-static-v1";
+const CACHE_NAME = "ludo-royal-static-v2";
 const STATIC_ASSETS = [
+  "/offline",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -38,8 +39,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for static sounds & icons
-  if (url.pathname.startsWith("/sounds/") || url.pathname.startsWith("/icons/")) {
+  // Cache-first for static sounds, icons & immutable Next.js static bundles
+  if (
+    url.pathname.startsWith("/sounds/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/_next/static/")
+  ) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
@@ -53,6 +58,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for HTML pages so live server-rendered state is always fresh
-  event.respondWith(fetch(req).catch(() => caches.match(req)));
+  // Network-first for HTML pages; cache /offline and fall back to /offline when offline
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (url.pathname === "/offline" && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(async () => {
+        const direct = await caches.match(req);
+        if (direct) return direct;
+        if (req.mode === "navigate") {
+          return caches.match("/offline");
+        }
+        return undefined;
+      })
+  );
 });

@@ -8,6 +8,7 @@ export default function LudoToken({
   color,
   tokenIndex,
   selectable = false,
+  isHopping = false,
   stackCount = 1,
   tokenSkin = null,
   onClick,
@@ -19,14 +20,14 @@ export default function LudoToken({
 
   return (
     <g
-      transform={`translate(${x}, ${y})`}
+      transform={`translate(${x}, ${isHopping ? y - 0.16 : y}) scale(${isHopping ? 1.16 : 1})`}
       onClick={(e) => {
         e.stopPropagation();
         if (selectable && onClick) onClick(tokenIndex);
       }}
       style={{
         cursor: selectable ? "pointer" : "default",
-        transition: "transform 130ms cubic-bezier(0.22, 1, 0.36, 1)",
+        transition: "transform 105ms cubic-bezier(0.22, 1, 0.36, 1)",
       }}
     >
       {/* Generous invisible thumb tap area for Android touchscreens */}
