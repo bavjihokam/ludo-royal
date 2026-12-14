@@ -9,10 +9,13 @@ export default function LudoToken({
   tokenIndex,
   selectable = false,
   stackCount = 1,
+  tokenSkin = null,
   onClick,
 }) {
   const theme = COLOR_THEMES[color] || COLOR_THEMES.red;
   const r = stackCount > 1 ? 0.37 : 0.44;
+  const isGoldSkin = tokenSkin === "skin_token_gold";
+  const isNeonSkin = tokenSkin === "skin_token_neon";
 
   return (
     <g
@@ -47,13 +50,34 @@ export default function LudoToken({
       {/* Drop shadow */}
       <ellipse cx={0} cy={r * 0.68} rx={r * 0.94} ry={r * 0.4} fill="rgba(0,0,0,0.42)" />
 
+      {/* Equipped Cosmetic Aura Ring (Gold / Neon — 100% visual) */}
+      {(isGoldSkin || isNeonSkin) && (
+        <circle
+          cx={0}
+          cy={-0.06}
+          r={r + 0.08}
+          fill="none"
+          stroke={isGoldSkin ? "#FBBF24" : "#22D3EE"}
+          strokeWidth={0.07}
+          opacity={0.9}
+        />
+      )}
+
       {/* Outer metallic rim */}
       <circle
         cx={0}
         cy={-0.06}
         r={r}
-        fill={theme.dark}
-        stroke={selectable ? "#FEF08A" : "#FFFFFF"}
+        fill={isGoldSkin ? "#B45309" : theme.dark}
+        stroke={
+          selectable
+            ? "#FEF08A"
+            : isGoldSkin
+              ? "#FDE047"
+              : isNeonSkin
+                ? "#22D3EE"
+                : "#FFFFFF"
+        }
         strokeWidth={selectable ? 0.11 : 0.08}
       />
 
@@ -70,7 +94,13 @@ export default function LudoToken({
       />
 
       {/* Crisp center crown pin */}
-      <circle cx={0} cy={-0.08} r={r * 0.3} fill="#FFFBEB" opacity="0.95" />
+      <circle
+        cx={0}
+        cy={-0.08}
+        r={r * 0.3}
+        fill={isGoldSkin ? "#FDE047" : isNeonSkin ? "#67E8F9" : "#FFFBEB"}
+        opacity="0.95"
+      />
 
       {/* Stack multiplier badge when multiple tokens share cell */}
       {stackCount > 1 && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { COLOR_THEMES } from "@/lib/game-rules";
+import { getDiceSkinStyles } from "@/lib/cosmetics";
 
 const PIP_POSITIONS = {
   1: [[50, 50]],
@@ -16,11 +17,13 @@ export default function RoyalDice({
   rolling = false,
   canRoll = false,
   accentColor = "red",
+  diceSkin = null,
   onRoll,
   label = "TAP TO ROLL",
   size = "lg",
 }) {
   const theme = COLOR_THEMES[accentColor] || COLOR_THEMES.red;
+  const skin = getDiceSkinStyles(diceSkin, theme.hex, canRoll);
   const pips = PIP_POSITIONS[value] || PIP_POSITIONS[6];
   const boxSize =
     size === "sm"
@@ -53,20 +56,20 @@ export default function RoyalDice({
           rolling ? "animate-dice-shake" : canRoll ? "group-hover:scale-105" : ""
         }`}
         style={{
-          background: "linear-gradient(145deg, #FFFFFF 0%, #F3EFE4 65%, #DFD5C0 100%)",
-          border: `3.5px solid ${canRoll ? "#F0AE2C" : "#CBD5E1"}`,
-          boxShadow: "0 12px 24px rgba(0,0,0,0.5), inset 0 2px 5px rgba(255,255,255,0.95)",
+          background: skin.background,
+          border: skin.border,
+          boxShadow: skin.boxShadow,
         }}
       >
         <svg viewBox="0 0 100 100" width="100%" height="100%" className="w-full h-full block">
           {pips.map(([cx, cy], idx) => (
             <g key={idx}>
-              <circle cx={cx} cy={cy + 2.2} r="10" fill="rgba(0,0,0,0.18)" />
+              <circle cx={cx} cy={cy + 2.2} r="10" fill={skin.pipShadow} />
               <circle
                 cx={cx}
                 cy={cy}
                 r="9.8"
-                fill={value === 6 ? theme.hex : "#1E293B"}
+                fill={value === 6 ? skin.sixPipColor : skin.pipColor}
               />
               <circle cx={cx - 2.5} cy={cy - 2.5} r="2.4" fill="rgba(255,255,255,0.5)" />
             </g>

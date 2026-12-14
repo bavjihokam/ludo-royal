@@ -3,8 +3,10 @@ import { Gift } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getRewardsStatusForUser } from "@/lib/rewards-service";
 import { getSpinStatusForUser } from "@/lib/spin-service";
+import { getDailyMissionsForUser } from "@/lib/missions-service";
 import RewardsClient from "@/components/rewards/RewardsClient";
 import RoyalSpinWheel from "@/components/rewards/RoyalSpinWheel";
+import DailyMissionsPanel from "@/components/rewards/DailyMissionsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +14,10 @@ export default async function RewardsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [data, spinStatus] = await Promise.all([
+  const [data, spinStatus, missionStatus] = await Promise.all([
     getRewardsStatusForUser(user.id),
     getSpinStatusForUser(user.id),
+    getDailyMissionsForUser(user.id),
   ]);
 
   return (
@@ -22,13 +25,14 @@ export default async function RewardsPage() {
       <div>
         <h1 className="text-2xl font-black text-white flex items-center gap-2">
           <Gift className="w-6 h-6 text-gold-400" />
-          Daily Rewards, Spin Wheel & Achievements
+          Daily Rewards, Spin Wheel & Missions
         </h1>
         <p className="text-xs text-slate-400">
-          Server-validated daily spin wheel, streaks, achievements & referral bonuses (Free Demo Coins)
+          Server-validated daily spin wheel, mini-missions, streaks & referral bonuses (Free Coins)
         </p>
       </div>
       <RoyalSpinWheel initialStatus={spinStatus} />
+      <DailyMissionsPanel initialMissions={missionStatus} />
       <RewardsClient data={data} />
     </main>
   );

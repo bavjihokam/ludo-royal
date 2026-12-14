@@ -21,6 +21,8 @@ import {
   X,
 } from "lucide-react";
 import AvatarBadge from "./AvatarBadge";
+import NotificationBell from "./NotificationBell";
+import { getProfileFrameRing } from "@/lib/cosmetics";
 import { logoutAction } from "@/actions/auth";
 import { soundManager } from "@/lib/sound";
 
@@ -119,14 +121,20 @@ export default function TopNav({ user }) {
 
           {/* Right User Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <NotificationBell user={user} />
             {user ? (
               <Link
                 href="/profile"
-                className="flex items-center gap-1.5 bg-royal-800/90 hover:bg-royal-700 border border-white/10 rounded-full p-1 sm:pl-1.5 sm:pr-3 transition max-w-[140px] sm:max-w-[190px]"
+                className="flex items-center gap-1.5 bg-royal-800/90 hover:bg-royal-700 border border-white/10 rounded-full p-1 sm:pl-1.5 sm:pr-3 transition max-w-[120px] sm:max-w-[190px]"
               >
-                <AvatarBadge avatar={user.avatar} size="xs" online={true} />
+                <AvatarBadge
+                  avatar={user.avatar}
+                  size="xs"
+                  online={true}
+                  ringClass={getProfileFrameRing(user.equipped?.profileFrame, user.isVip)}
+                />
                 <div className="leading-tight text-left min-w-0 pr-1.5 sm:pr-0">
-                  <p className="text-xs font-bold text-white max-w-[74px] sm:max-w-[115px] truncate">
+                  <p className="text-xs font-bold text-white max-w-[60px] sm:max-w-[115px] truncate">
                     {user.username}
                   </p>
                   <p className="hidden sm:block text-[10px] text-gold-300 font-mono truncate">

@@ -3,6 +3,7 @@ package com.ludoroyal.app;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -10,6 +11,8 @@ import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -49,8 +52,11 @@ public class MainActivity extends Activity {
     private WebView webView;
     private LinearLayout splashOverlay;
     private LinearLayout errorOverlay;
+    private TextView offlineBanner;
     private ProgressBar loadingBar;
 
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
     private PermissionRequest pendingWebPermission;
     private long lastBackPressMs = 0L;
     private boolean pageLoadedOnce = false;
@@ -63,6 +69,7 @@ public class MainActivity extends Activity {
         buildLayout();
         setupKeyboardAndSystemInsets();
         configureWebView();
+        registerNetworkMonitor();
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -74,6 +81,7 @@ public class MainActivity extends Activity {
     private void configureWindowAndStatusBar() {
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         window.setStatusBarColor(Color.parseColor("#070B1A"));
         window.setNavigationBarColor(Color.parseColor("#070B1A"));
@@ -223,7 +231,52 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
+        // Floating Non-Intrusive Offline Reconnect Banner
+        offlineBanner = new TextView(this);
+        offlineBanner.setText("No Internet — Reconnecting...");
+        offlineBanner.setTextSize(12f);
+        offlineBanner.setTypeface(Typeface.DEFAULT_BOLD);
+        offlineBanner.setTextColor(Color.WHITE);
+        offlineBanner.setGravity(Gravity.CENTER);
+        offlineBanner.setBackgroundColor(Color.parseColor("#DC2626"));
+        offlineBanner.setPadding(dp(12), dp(6), dp(12), dp(6));
+        offlineBanner.setVisibility(View.GONE);
+        FrameLayout.LayoutParams bannerParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
+        );
+        rootContainer.addView(offlineBanner, bannerParams);
+
         setContentView(rootContainer);
+    }
+
+    private void registerNetworkMonitor() {
+        try {
+            connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (connectivityManager == null) return;
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    runOnUiThread(() -> {
+                        if (offlineBanner != null) offlineBanner.setVisibility(View.GONE);
+                        if (errorOverlay != null && errorOverlay.getVisibility() == View.VISIBLE && webView != null) {
+                            errorOverlay.setVisibility(View.GONE);
+                            webView.reload();
+                        }
+                    });
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    runOnUiThread(() -> {
+                        if (offlineBanner != null) offlineBanner.setVisibility(View.VISIBLE);
+                    });
+                }
+            };
+            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+        } catch (Exception ignored) {
+        }
     }
 
     /**
@@ -491,6 +544,13 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (connectivityManager != null && networkCallback != null) {
+            try {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {
+            }
+            networkCallback = null;
+        }
         if (pendingWebPermission != null) {
             try {
                 pendingWebPermission.deny();

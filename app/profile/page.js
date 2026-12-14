@@ -24,11 +24,18 @@ export default async function ProfilePage() {
 
   return (
     <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-black text-white">My Royal Profile</h1>
-        <p className="text-xs text-slate-400">
-          Manage your player identity, XP level, achievement badges & career stats
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-black text-white">My Royal Profile</h1>
+          <p className="text-xs text-slate-400">
+            Manage your player identity, XP level, achievement badges & career stats
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-200 text-xs font-black">
+            🔥 Streak: {user.winStreak || 0} (Best: {user.bestWinStreak || 0})
+          </span>
+        </div>
       </div>
 
       {/* XP & Royal Level Progress Card */}

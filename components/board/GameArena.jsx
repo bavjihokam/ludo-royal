@@ -26,6 +26,7 @@ import RoyalDice from "@/components/dice/RoyalDice";
 import AvatarBadge from "@/components/common/AvatarBadge";
 import LiveCommsPanel from "@/components/comms/LiveCommsPanel";
 import { COLOR_THEMES } from "@/lib/game-rules";
+import { getProfileFrameRing } from "@/lib/cosmetics";
 import { soundManager } from "@/lib/sound";
 import {
   moveTokenServerAction,
@@ -690,6 +691,7 @@ export default function GameArena({ initialMatch, currentUser }) {
             gameState={gameState}
             canSelectToken={canMove}
             onSelectToken={handleSelectToken}
+            equipped={currentUser.equipped}
           />
 
           {/* Mobile Bottom Corner Players: BLUE (Bottom-Left) & YELLOW (Bottom-Right) */}
@@ -784,6 +786,7 @@ export default function GameArena({ initialMatch, currentUser }) {
               rolling={rolling}
               canRoll={canRoll}
               accentColor={activePlayer?.color || "red"}
+              diceSkin={currentUser.equipped?.diceSkin || null}
               onRoll={handleRoll}
               label="ROLL"
             />

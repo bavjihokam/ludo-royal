@@ -11,6 +11,7 @@ import {
   getTokenGridCoords,
 } from "@/lib/game-rules";
 import LudoToken from "@/components/tokens/LudoToken";
+import { getBoardThemeStyles } from "@/lib/cosmetics";
 import { soundManager } from "@/lib/sound";
 
 function StarIcon({ cx, cy, color = "#F59E0B" }) {
@@ -43,7 +44,9 @@ export default function LudoBoard({
   gameState,
   canSelectToken = false,
   onSelectToken,
+  equipped = null,
 }) {
+  const boardStyles = getBoardThemeStyles(equipped?.boardTheme);
   const [animOverride, setAnimOverride] = useState(null);
   const lastSeqRef = useRef(0);
 
@@ -171,18 +174,21 @@ export default function LudoBoard({
   }, [gameState?.players]);
 
   return (
-    <div className="ludo-board-shell relative mx-auto rounded-2xl p-1 sm:p-2 bg-gradient-to-br from-gold-400 via-gold-600 to-amber-800 shadow-royal select-none touch-manipulation">
+    <div
+      className={`ludo-board-shell relative mx-auto rounded-2xl p-1 sm:p-2 bg-gradient-to-br ${boardStyles.shellClass} shadow-royal select-none touch-manipulation`}
+    >
       <svg
         viewBox="0 0 15 15"
         width="100%"
         height="100%"
         preserveAspectRatio="xMidYMid meet"
-        className="w-full h-full rounded-xl bg-[#FAF7F0] block"
+        className="w-full h-full rounded-xl block"
+        style={{ backgroundColor: boardStyles.boardBg }}
         role="img"
         aria-label="Ludo Royal Game Board"
       >
-        {/* Outer ivory board background */}
-        <rect x={0} y={0} width={15} height={15} fill="#FAF7F0" />
+        {/* Outer board background */}
+        <rect x={0} y={0} width={15} height={15} fill={boardStyles.boardBg} />
 
         {/* 52 Main Track Cells */}
         {MAIN_TRACK.map(([row, col], idx) => {
@@ -195,12 +201,12 @@ export default function LudoBoard({
                 y={row}
                 width={1}
                 height={1}
-                fill={startFill || (isStar ? "#FEF3C7" : "#FFFDF8")}
-                stroke="#CBD5E1"
+                fill={startFill || (isStar ? boardStyles.starCellBg : boardStyles.cellBg)}
+                stroke={boardStyles.cellStroke}
                 strokeWidth={0.045}
               />
               {startFill && <StarIcon cx={col + 0.5} cy={row + 0.5} color="#FFFFFF" />}
-              {isStar && <StarIcon cx={col + 0.5} cy={row + 0.5} color="#D97706" />}
+              {isStar && <StarIcon cx={col + 0.5} cy={row + 0.5} color={boardStyles.starColor} />}
             </g>
           );
         })}
@@ -256,14 +262,14 @@ export default function LudoBoard({
                 />
               )}
 
-              {/* Inner white sanctuary box */}
+              {/* Inner sanctuary box */}
               <rect
                 x={x + 0.85}
                 y={y + 0.85}
                 width={4.3}
                 height={4.3}
                 rx={0.55}
-                fill="#FFFDF8"
+                fill={boardStyles.yardInnerBg}
                 stroke={theme.dark}
                 strokeWidth={0.06}
               />
@@ -335,6 +341,7 @@ export default function LudoBoard({
             tokenIndex={t.tokenIndex}
             selectable={t.selectable}
             stackCount={t.stackCount}
+            tokenSkin={equipped?.tokenSkin || null}
             onClick={onSelectToken}
           />
         ))}
