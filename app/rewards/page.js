@@ -11,6 +11,7 @@ import DailyMissionsPanel from "@/components/rewards/DailyMissionsPanel";
 import MysteryChestsPanel from "@/components/rewards/MysteryChestsPanel";
 import PromoRedeemBox from "@/components/rewards/PromoRedeemBox";
 import ReferralInviteCard from "@/components/rewards/ReferralInviteCard";
+import LocalizedText from "@/components/common/LocalizedText";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +31,10 @@ export default async function RewardsPage() {
       <div>
         <h1 className="text-2xl font-black text-white flex items-center gap-2">
           <Gift className="w-6 h-6 text-gold-400" />
-          Daily Rewards, Spin Wheel & Missions
+          <LocalizedText k="rewardsPageTitle" />
         </h1>
         <p className="text-xs text-slate-400">
-          Server-validated daily spin wheel, mini-missions, streaks & referral bonuses (Free Coins)
+          <LocalizedText k="rewardsPageSub" />
         </p>
       </div>
       <RoyalSpinWheel initialStatus={spinStatus} />

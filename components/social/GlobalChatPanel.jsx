@@ -9,9 +9,11 @@ import {
   postGlobalChatAction,
 } from "@/actions/social-chat";
 import { formatStateBadge } from "@/lib/indian-states";
+import { useLang } from "@/components/common/LanguageProvider";
 
 export default function GlobalChatPanel({ currentUser, onJoinRoomCode }) {
   const router = useRouter();
+  const { t } = useLang();
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,10 +63,8 @@ export default function GlobalChatPanel({ currentUser, onJoinRoomCode }) {
             <Globe className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-black text-white">Global Lobby Lounge</h3>
-            <p className="text-[11px] text-slate-400">
-              Chat live or drop a 6-letter Room Code to invite players instantly!
-            </p>
+            <h3 className="text-sm sm:text-base font-black text-white">{t("lobbyChatTitle")}</h3>
+            <p className="text-[11px] text-slate-400">{t("lobbyChatSub")}</p>
           </div>
         </div>
         <button
@@ -72,7 +72,7 @@ export default function GlobalChatPanel({ currentUser, onJoinRoomCode }) {
           onClick={() => setOpen((o) => !o)}
           className="px-3 py-1.5 rounded-xl bg-royal-800 border border-white/10 text-[11px] font-bold text-gold-300"
         >
-          {open ? "Hide" : "Show"}
+          {open ? t("hide") : t("show")}
         </button>
       </div>
 
@@ -146,7 +146,7 @@ export default function GlobalChatPanel({ currentUser, onJoinRoomCode }) {
               disabled={busy || !text.trim()}
               className="px-4 py-2.5 rounded-xl bg-gold-500 text-royal-950 font-black text-xs flex items-center gap-1 shrink-0"
             >
-              <Send className="w-3.5 h-3.5" /> Send
+              <Send className="w-3.5 h-3.5" /> {t("send")}
             </button>
           </form>
         </>

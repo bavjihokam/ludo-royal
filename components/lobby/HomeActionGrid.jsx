@@ -127,10 +127,8 @@ export default function HomeActionGrid({ user }) {
               <Sparkles className="w-6 h-6 text-gold-300" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-white">Ready to Rule the Board?</h2>
-              <p className="text-xs text-slate-300">
-                Sign in to save ranks & friends, or jump straight in with instant Guest Play.
-              </p>
+              <h2 className="text-base font-extrabold text-white">{t("readyTitle")}</h2>
+              <p className="text-xs text-slate-300">{t("readySub")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
@@ -140,13 +138,13 @@ export default function HomeActionGrid({ user }) {
               disabled={loading}
               className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-extrabold text-xs sm:text-sm shadow-gold active:scale-95 transition"
             >
-              {loading ? "Starting..." : "Play as Guest"}
+              {loading ? t("starting") : t("playAsGuest")}
             </button>
             <Link
               href="/login"
               className="flex-1 sm:flex-initial text-center px-4 py-2.5 rounded-xl bg-royal-900 hover:bg-royal-950 border border-white/15 text-white font-bold text-xs sm:text-sm transition"
             >
-              Sign In
+              {t("signIn")}
             </Link>
           </div>
         </div>
@@ -162,9 +160,9 @@ export default function HomeActionGrid({ user }) {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs uppercase tracking-widest font-extrabold text-gold-300">
-            Play Arenas
+            {t("playArenas")}
           </h2>
-          <span className="text-[11px] text-slate-400">Real-Time Server-Authoritative Engine</span>
+          <span className="text-[11px] text-slate-400">{t("engineTag")}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
@@ -178,8 +176,8 @@ export default function HomeActionGrid({ user }) {
               <Globe className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-black text-white">Play Online</h3>
-              <p className="text-sm text-blue-100/90 mt-0.5">2P & 4P global real-time tables</p>
+              <h3 className="text-lg sm:text-xl font-black text-white">{t("playOnline")}</h3>
+              <p className="text-sm text-blue-100/90 mt-0.5">{t("playOnlineSub")}</p>
             </div>
           </Link>
 
@@ -193,8 +191,8 @@ export default function HomeActionGrid({ user }) {
               <Zap className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-black text-white">Quick Match</h3>
-              <p className="text-sm text-amber-100/95 mt-0.5">Instant 1v1 live matchmaking</p>
+              <h3 className="text-lg sm:text-xl font-black text-white">{t("quickMatch")}</h3>
+              <p className="text-sm text-amber-100/95 mt-0.5">{t("quickMatchSub")}</p>
             </div>
           </Link>
 
@@ -208,8 +206,8 @@ export default function HomeActionGrid({ user }) {
               <Users className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-black text-white">Play With Friends</h3>
-              <p className="text-sm text-emerald-100/90 mt-0.5">Invite friends & share room code</p>
+              <h3 className="text-lg sm:text-xl font-black text-white">{t("playWithFriends")}</h3>
+              <p className="text-sm text-emerald-100/90 mt-0.5">{t("playWithFriendsSub")}</p>
             </div>
           </Link>
 
@@ -223,8 +221,8 @@ export default function HomeActionGrid({ user }) {
               <KeyRound className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-black text-white">Private Room</h3>
-              <p className="text-sm text-purple-100/90 mt-0.5">Create or enter 6-digit code</p>
+              <h3 className="text-lg sm:text-xl font-black text-white">{t("privateRoom")}</h3>
+              <p className="text-sm text-purple-100/90 mt-0.5">{t("privateRoomSub")}</p>
             </div>
           </Link>
 
@@ -241,8 +239,8 @@ export default function HomeActionGrid({ user }) {
               <Bot className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-black text-white">Play Computer</h3>
-              <p className="text-sm text-rose-100/90 mt-0.5">Easy, Medium & Hard Royal AI</p>
+              <h3 className="text-lg sm:text-xl font-black text-white">{t("playAI")}</h3>
+              <p className="text-sm text-rose-100/90 mt-0.5">{t("playAISub")}</p>
             </div>
           </button>
 
@@ -259,8 +257,8 @@ export default function HomeActionGrid({ user }) {
               <Smartphone className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-black text-white">Local Multiplayer</h3>
-              <p className="text-sm text-cyan-100/90 mt-0.5">Pass & Play for 2–4 players</p>
+              <h3 className="text-lg sm:text-xl font-black text-white">{t("localPass")}</h3>
+              <p className="text-sm text-cyan-100/90 mt-0.5">{t("localPassSub")}</p>
             </div>
           </button>
         </div>
@@ -281,12 +279,12 @@ export default function HomeActionGrid({ user }) {
               <span className="text-[10px] uppercase tracking-widest font-black text-gold-300">
                 NEW • Knockout Cup
               </span>
-              <h3 className="text-base font-black text-white truncate">Royal Tournaments</h3>
-              <p className="text-xs text-slate-300 truncate">4P & 8P Brackets • Win Demo Coin Prizes</p>
+              <h3 className="text-base font-black text-white truncate">{t("tournaments")}</h3>
+              <p className="text-xs text-slate-300 truncate">{t("tournamentsSub")}</p>
             </div>
           </div>
           <span className="px-3 py-1.5 rounded-xl bg-gold-500 text-royal-950 font-black text-xs shrink-0">
-            Enter
+            {t("enter")}
           </span>
         </Link>
 
@@ -303,12 +301,12 @@ export default function HomeActionGrid({ user }) {
               <span className="text-[10px] uppercase tracking-widest font-black text-purple-300">
                 FREE DAILY SPIN
               </span>
-              <h3 className="text-base font-black text-white truncate">Royal Spin Wheel</h3>
-              <p className="text-xs text-slate-300 truncate">Spin Daily • Up to 1,000 Coins + XP</p>
+              <h3 className="text-base font-black text-white truncate">{t("spinWheel")}</h3>
+              <p className="text-xs text-slate-300 truncate">{t("spinWheelSub")}</p>
             </div>
           </div>
           <span className="px-3 py-1.5 rounded-xl bg-purple-500 text-white font-black text-xs shrink-0">
-            Spin
+            {t("spin")}
           </span>
         </Link>
 
@@ -325,12 +323,12 @@ export default function HomeActionGrid({ user }) {
               <span className="text-[10px] uppercase tracking-widest font-black text-sky-300">
                 SEASON 1 • 15 TIERS
               </span>
-              <h3 className="text-base font-black text-white truncate">Royal Season Pass</h3>
-              <p className="text-xs text-slate-300 truncate">Free + VIP Track • Earn Coins Every Match</p>
+              <h3 className="text-base font-black text-white truncate">{t("seasonPass")}</h3>
+              <p className="text-xs text-slate-300 truncate">{t("seasonPassSub")}</p>
             </div>
           </div>
           <span className="px-3 py-1.5 rounded-xl bg-sky-500 text-royal-950 font-black text-xs shrink-0">
-            Open
+            {t("open")}
           </span>
         </Link>
 
@@ -347,12 +345,12 @@ export default function HomeActionGrid({ user }) {
               <span className="text-[10px] uppercase tracking-widest font-black text-emerald-300">
                 CLANS • LIVE CHAT
               </span>
-              <h3 className="text-base font-black text-white truncate">Royal Clubs</h3>
-              <p className="text-xs text-slate-300 truncate">Create or Join a Club & Climb Ranks</p>
+              <h3 className="text-base font-black text-white truncate">{t("royalClubs")}</h3>
+              <p className="text-xs text-slate-300 truncate">{t("royalClubsSub")}</p>
             </div>
           </div>
           <span className="px-3 py-1.5 rounded-xl bg-emerald-500 text-royal-950 font-black text-xs shrink-0">
-            Join
+            {t("join")}
           </span>
         </Link>
 
@@ -461,7 +459,7 @@ export default function HomeActionGrid({ user }) {
       {/* Secondary Hub Tiles (Rewards, Store, Wallets, Leaderboard, Profile, History, Settings) */}
       <section className="space-y-3">
         <h2 className="text-sm uppercase tracking-wider font-extrabold text-gold-300">
-          Rewards, Store & Wallets
+          {t("rewardsStoreWallets")}
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Link
@@ -470,8 +468,8 @@ export default function HomeActionGrid({ user }) {
             className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-amber-500/20 to-royal-900 hover:bg-royal-800 border border-gold-400/35 flex flex-col items-center text-center gap-2 transition active:scale-95"
           >
             <Gift className="w-7 h-7 text-gold-400" />
-            <span className="text-base font-extrabold text-white">Daily Rewards</span>
-            <span className="text-xs text-slate-300">7-Day Calendar & Streaks</span>
+            <span className="text-base font-extrabold text-white">{t("dailyRewards")}</span>
+            <span className="text-xs text-slate-300">{t("dailyRewardsSub")}</span>
           </Link>
 
           <Link
@@ -480,8 +478,8 @@ export default function HomeActionGrid({ user }) {
             className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-purple-500/20 to-royal-900 hover:bg-royal-800 border border-purple-400/35 flex flex-col items-center text-center gap-2 transition active:scale-95"
           >
             <ShoppingBag className="w-7 h-7 text-purple-300" />
-            <span className="text-base font-extrabold text-white">Premium Store</span>
-            <span className="text-xs text-slate-300">Skins, Themes & VIP</span>
+            <span className="text-base font-extrabold text-white">{t("premiumStore")}</span>
+            <span className="text-xs text-slate-300">{t("premiumStoreSub")}</span>
           </Link>
 
           <Link
@@ -490,8 +488,8 @@ export default function HomeActionGrid({ user }) {
             className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-emerald-500/15 to-royal-900 hover:bg-royal-800 border border-emerald-400/30 flex flex-col items-center text-center gap-2 transition active:scale-95"
           >
             <Coins className="w-7 h-7 text-emerald-400" />
-            <span className="text-base font-extrabold text-white">Game Wallet</span>
-            <span className="text-xs text-slate-300">Free Demo Coins Only</span>
+            <span className="text-base font-extrabold text-white">{t("gameWallet")}</span>
+            <span className="text-xs text-slate-300">{t("gameWalletSub")}</span>
           </Link>
 
           <Link
@@ -500,15 +498,15 @@ export default function HomeActionGrid({ user }) {
             className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-sky-500/15 to-royal-900 hover:bg-royal-800 border border-sky-400/30 flex flex-col items-center text-center gap-2 transition active:scale-95"
           >
             <Receipt className="w-7 h-7 text-sky-300" />
-            <span className="text-base font-extrabold text-white">Payment Wallet</span>
-            <span className="text-xs text-slate-300">UPI Orders & VIP</span>
+            <span className="text-base font-extrabold text-white">{t("paymentWallet")}</span>
+            <span className="text-xs text-slate-300">{t("paymentWalletSub")}</span>
           </Link>
         </div>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-sm uppercase tracking-wider font-extrabold text-gold-300">
-          Royal Hub
+          {t("royalHub")}
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Link
@@ -517,8 +515,8 @@ export default function HomeActionGrid({ user }) {
             className="rounded-2xl p-4 sm:p-5 bg-royal-800/85 hover:bg-royal-700/90 border border-white/10 flex flex-col items-center text-center gap-2 transition active:scale-95"
           >
             <Trophy className="w-7 h-7 text-gold-400" />
-            <span className="text-base font-extrabold text-white">Leaderboard</span>
-            <span className="text-xs text-slate-300">Global, Weekly & Monthly</span>
+            <span className="text-base font-extrabold text-white">{t("leaderboard")}</span>
+            <span className="text-xs text-slate-300">{t("leaderboardSub")}</span>
           </Link>
 
           <Link
@@ -527,8 +525,8 @@ export default function HomeActionGrid({ user }) {
             className="rounded-2xl p-4 sm:p-5 bg-royal-800/85 hover:bg-royal-700/90 border border-white/10 flex flex-col items-center text-center gap-2 transition active:scale-95"
           >
             <User className="w-7 h-7 text-blue-400" />
-            <span className="text-base font-extrabold text-white">My Profile</span>
-            <span className="text-xs text-slate-300">Avatar, ID & Stats</span>
+            <span className="text-base font-extrabold text-white">{t("myProfile")}</span>
+            <span className="text-xs text-slate-300">{t("myProfileSub")}</span>
           </Link>
 
           <Link
@@ -537,8 +535,8 @@ export default function HomeActionGrid({ user }) {
             className="rounded-2xl p-4 sm:p-5 bg-royal-800/85 hover:bg-royal-700/90 border border-white/10 flex flex-col items-center text-center gap-2 transition active:scale-95"
           >
             <History className="w-7 h-7 text-emerald-400" />
-            <span className="text-base font-extrabold text-white">Game History</span>
-            <span className="text-xs text-slate-300">Completed Match Logs</span>
+            <span className="text-base font-extrabold text-white">{t("gameHistory")}</span>
+            <span className="text-xs text-slate-300">{t("gameHistorySub")}</span>
           </Link>
 
           <Link
@@ -547,8 +545,8 @@ export default function HomeActionGrid({ user }) {
             className="rounded-2xl p-4 sm:p-5 bg-royal-800/85 hover:bg-royal-700/90 border border-white/10 flex flex-col items-center text-center gap-2 transition active:scale-95"
           >
             <Settings className="w-7 h-7 text-purple-400" />
-            <span className="text-base font-extrabold text-white">Settings</span>
-            <span className="text-xs text-slate-300">Audio, Haptics & App</span>
+            <span className="text-base font-extrabold text-white">{t("settings")}</span>
+            <span className="text-xs text-slate-300">{t("settingsSub")}</span>
           </Link>
         </div>
       </section>
@@ -560,7 +558,7 @@ export default function HomeActionGrid({ user }) {
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black text-white flex items-center gap-2">
                 <Bot className="w-5 h-5 text-rose-400" />
-                Play vs Computer AI
+                {t("vsComputerTitle")}
               </h3>
               <button
                 type="button"
@@ -659,7 +657,7 @@ export default function HomeActionGrid({ user }) {
               onClick={handleStartAI}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-sm shadow-gold active:scale-95 transition"
             >
-              {loading ? "Preparing Royal Board..." : "Start Computer Match"}
+              {loading ? t("preparingBoard") : t("startAiMatch")}
             </button>
           </div>
         </div>
@@ -672,7 +670,7 @@ export default function HomeActionGrid({ user }) {
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-black text-white flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-cyan-400" />
-                Local Pass & Play
+                {t("localModalTitle")}
               </h3>
               <button
                 type="button"

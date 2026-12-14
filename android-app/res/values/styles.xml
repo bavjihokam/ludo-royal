@@ -4,6 +4,5 @@
         <item name="android:windowBackground">#070B1A</item>
         <item name="android:statusBarColor">#070B1A</item>
         <item name="android:navigationBarColor">#070B1A</item>
-        <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
 </resources>

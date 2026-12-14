@@ -13,11 +13,13 @@ import {
   refreshMyClubAction,
 } from "@/actions/clubs";
 import { soundManager } from "@/lib/sound";
+import { useLang } from "@/components/common/LanguageProvider";
 
 const CLUB_EMBLEMS = ["👑", "🦁", "🐉", "⚔️", "🔥", "🦅", "💎", "🛡️"];
 
 export default function ClubsClient({ currentUser, initialMyClub, initialTopClubs }) {
   const router = useRouter();
+  const { t } = useLang();
   const [myClub, setMyClub] = useState(initialMyClub);
   const [tab, setTab] = useState(initialMyClub ? "my" : "leaderboard");
   const [createOpen, setCreateOpen] = useState(false);
@@ -109,7 +111,7 @@ export default function ClubsClient({ currentUser, initialMyClub, initialTopClub
           <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase px-2.5 py-1 rounded-full bg-gold-500/20 text-gold-300">
             <Shield className="w-3.5 h-3.5" /> Royal Clubs & Clans
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-white mt-1.5">Royal Guilds</h1>
+          <h1 className="text-2xl sm:text-3xl font-black text-white mt-1.5">{t("clubsTitle")}</h1>
           <p className="text-xs text-slate-300">
             Team up, chat with clubmates, and win matches to climb the Club Leaderboard!
           </p>
@@ -121,7 +123,7 @@ export default function ClubsClient({ currentUser, initialMyClub, initialTopClub
             onClick={() => setCreateOpen((o) => !o)}
             className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-xs shadow-gold flex items-center gap-1.5 active:scale-95 transition"
           >
-            <Plus className="w-4 h-4" /> Create Club
+            <Plus className="w-4 h-4" /> {t("createClub")}
           </button>
         )}
       </div>
@@ -218,7 +220,7 @@ export default function ClubsClient({ currentUser, initialMyClub, initialTopClub
               : "bg-royal-900 border-white/10 text-slate-300"
           }`}
         >
-          <Users className="w-4 h-4" /> My Club
+          <Users className="w-4 h-4" /> {t("myClub")}
         </button>
         <button
           type="button"
@@ -229,7 +231,7 @@ export default function ClubsClient({ currentUser, initialMyClub, initialTopClub
               : "bg-royal-900 border-white/10 text-slate-300"
           }`}
         >
-          <Trophy className="w-4 h-4" /> Club Leaderboard ({initialTopClubs.length})
+          <Trophy className="w-4 h-4" /> {t("clubLeaderboard")} ({initialTopClubs.length})
         </button>
       </div>
 

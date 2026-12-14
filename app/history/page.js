@@ -4,6 +4,7 @@ import { Clock, History, Swords, Trophy } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
 import ConfirmDeleteButton from "@/components/common/ConfirmDeleteButton";
+import LocalizedText from "@/components/common/LocalizedText";
 import {
   clearAllGameHistoryAction,
   deleteGameHistoryItemAction,
@@ -36,10 +37,10 @@ export default async function HistoryPage() {
         <div>
           <h1 className="text-2xl font-black text-white flex items-center gap-2">
             <History className="w-6 h-6 text-emerald-400" />
-            Game History
+            <LocalizedText k="historyPageTitle" />
           </h1>
           <p className="text-xs text-slate-400">
-            Persistent record of your completed Ludo Royal matches
+            <LocalizedText k="historyPageSub" />
           </p>
         </div>
         {docs.length > 0 && (

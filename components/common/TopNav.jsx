@@ -48,32 +48,32 @@ export default function TopNav({ user }) {
   const navLinks = [
     { href: "/", label: t("home"), icon: Crown },
     { href: "/lobby", label: t("lobby"), icon: Gamepad2 },
-    { href: "/snakes", label: "Snakes", icon: Gamepad2 },
-    { href: "/watch", label: "Watch Live", icon: Trophy },
-    { href: "/season-pass", label: "Season", icon: Trophy },
-    { href: "/clubs", label: "Clubs", icon: Shield },
+    { href: "/snakes", label: t("snakes"), icon: Gamepad2 },
+    { href: "/watch", label: t("watchLive"), icon: Trophy },
+    { href: "/season-pass", label: t("season"), icon: Trophy },
+    { href: "/clubs", label: t("clubs"), icon: Shield },
     { href: "/rewards", label: t("rewards"), icon: Gift },
     { href: "/store", label: t("store"), icon: ShoppingBag },
-    { href: "/wallet", label: "Wallet", icon: Coins },
-    { href: "/payments", label: "UPI", icon: Receipt },
-    { href: "/leaderboard", label: "Ranks", icon: Trophy },
-    { href: "/friends", label: "Friends", icon: Users },
-    { href: "/history", label: "History", icon: History },
-    { href: "/guide", label: "Rules", icon: Shield },
-    { href: "/offline", label: "Offline", icon: Gamepad2 },
+    { href: "/wallet", label: t("wallet"), icon: Coins },
+    { href: "/payments", label: t("upi"), icon: Receipt },
+    { href: "/leaderboard", label: t("ranks"), icon: Trophy },
+    { href: "/friends", label: t("friends"), icon: Users },
+    { href: "/history", label: t("history"), icon: History },
+    { href: "/guide", label: t("rules"), icon: Shield },
+    { href: "/offline", label: t("offline"), icon: Gamepad2 },
     { href: "/profile", label: t("profile"), icon: User },
-    { href: "/settings", label: "Settings", icon: Settings },
+    { href: "/settings", label: t("settings"), icon: Settings },
   ];
   if (user?.role === "admin") {
-    navLinks.push({ href: "/admin/dashboard", label: "Admin", icon: Shield });
+    navLinks.push({ href: "/admin/dashboard", label: t("admin"), icon: Shield });
   }
 
   const bottomTabs = [
-    { href: "/", label: "Home", icon: Crown },
-    { href: "/lobby", label: "Play", icon: Gamepad2 },
-    { href: "/rewards", label: "Rewards", icon: Gift },
-    { href: "/store", label: "Store", icon: ShoppingBag },
-    { href: "/profile", label: "Profile", icon: User },
+    { href: "/", label: t("home"), icon: Crown },
+    { href: "/lobby", label: t("play"), icon: Gamepad2 },
+    { href: "/rewards", label: t("rewards"), icon: Gift },
+    { href: "/store", label: t("store"), icon: ShoppingBag },
+    { href: "/profile", label: t("profile"), icon: User },
   ];
 
   async function handleLogout() {
@@ -105,7 +105,7 @@ export default function TopNav({ user }) {
                 LUDO ROYAL
               </span>
               <span className="hidden sm:block text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                Multiplayer Arena
+                {t("brandSub")}
               </span>
             </div>
           </Link>
@@ -172,7 +172,7 @@ export default function TopNav({ user }) {
                 href="/login"
                 className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-xs sm:text-sm shadow-gold active:scale-95 transition whitespace-nowrap"
               >
-                Sign In
+                {t("signIn")}
               </Link>
             )}
 
@@ -185,7 +185,7 @@ export default function TopNav({ user }) {
                 title="Logout"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Logout</span>
+                <span>{t("logout")}</span>
               </button>
             )}
 
@@ -221,7 +221,7 @@ export default function TopNav({ user }) {
                   className="px-3.5 py-2.5 rounded-xl bg-red-500/20 text-red-200 text-xs font-extrabold flex items-center gap-1.5"
                 >
                   <LogOut className="w-4 h-4" />
-                  Logout
+                  {t("logout")}
                 </button>
               </div>
             )}

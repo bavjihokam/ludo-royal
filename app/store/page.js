@@ -5,6 +5,7 @@ import { getDb } from "@/lib/mongodb";
 import { ensureDefaultPlatformData } from "@/lib/seed-defaults";
 import { getOrCreateGameWallet } from "@/lib/wallet-service";
 import StoreClient from "@/components/store/StoreClient";
+import LocalizedText from "@/components/common/LocalizedText";
 
 export const dynamic = "force-dynamic";
 
@@ -51,10 +52,10 @@ export default async function StorePage({ searchParams }) {
       <div>
         <h1 className="text-2xl font-black text-white flex items-center gap-2">
           <ShoppingBag className="w-6 h-6 text-purple-400" />
-          Royal Store & Coin Packs
+          <LocalizedText k="storePageTitle" />
         </h1>
         <p className="text-xs text-slate-400">
-          Buy Royal Coin Packs via verified UPI or spend your Coins on skins, dice, board themes & VIP Pass
+          <LocalizedText k="storePageSub" />
         </p>
       </div>
       <StoreClient

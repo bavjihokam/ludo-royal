@@ -44,11 +44,14 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
@@ -59,7 +62,7 @@ public class MainActivity extends Activity {
 
     private static final String APP_URL = "https://ludo-royal-blue.vercel.app";
     private static final String ALLOWED_HOST = "ludo-royal-blue.vercel.app";
-    private static final int APP_VERSION_CODE = 5;
+    private static final int APP_VERSION_CODE = 6;
     private static final int REQ_AUDIO_PERMISSION = 1001;
     private static final int REQ_NOTIF_PERMISSION = 1002;
     private static final String NOTIF_CHANNEL_ID = "ludo_royal_alerts";
@@ -80,43 +83,105 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try {
+            // 1. Build layout & call setContentView() FIRST so DecorView is initialized before InsetsController
+            buildLayout();
+            configureWindowAndStatusBar();
+            setupKeyboardAndSystemInsets();
+            configureWebView();
+            registerNetworkMonitor();
+            checkForAppUpdates();
 
-        configureWindowAndStatusBar();
-        buildLayout();
-        setupKeyboardAndSystemInsets();
-        configureWebView();
-        registerNetworkMonitor();
-        checkForAppUpdates();
+            // Safety guard: never leave splash stuck forever
+            rootContainer.postDelayed(() -> {
+                if (splashOverlay != null && splashOverlay.getVisibility() == View.VISIBLE) {
+                    splashOverlay.setVisibility(View.GONE);
+                }
+            }, 6500);
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.loadUrl(APP_URL);
+            if (savedInstanceState != null) {
+                webView.restoreState(savedInstanceState);
+            } else {
+                webView.loadUrl(APP_URL);
+            }
+        } catch (Throwable t) {
+            showFatalError(t);
+        }
+    }
+
+    private void showFatalError(Throwable t) {
+        try {
+            ScrollView sv = new ScrollView(this);
+            sv.setBackgroundColor(Color.parseColor("#070B1A"));
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(dp(20), dp(40), dp(20), dp(24));
+
+            TextView h = new TextView(this);
+            h.setText("Ludo Royal Startup Error");
+            h.setTextSize(20f);
+            h.setTypeface(Typeface.DEFAULT_BOLD);
+            h.setTextColor(Color.parseColor("#F5C451"));
+            box.addView(h);
+
+            StringWriter sw = new StringWriter();
+            t.printStackTrace(new PrintWriter(sw));
+            TextView details = new TextView(this);
+            details.setText(sw.toString());
+            details.setTextSize(12f);
+            details.setTextColor(Color.WHITE);
+            details.setPadding(0, dp(12), 0, dp(16));
+            box.addView(details);
+
+            Button openBrowser = new Button(this);
+            openBrowser.setText("Open Ludo Royal in Browser");
+            openBrowser.setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APP_URL)));
+                } catch (Exception ignored) {
+                }
+            });
+            box.addView(openBrowser);
+
+            sv.addView(box);
+            setContentView(sv);
+        } catch (Throwable ignored) {
         }
     }
 
     private void configureWindowAndStatusBar() {
-        Window window = getWindow();
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        window.setStatusBarColor(Color.parseColor("#070B1A"));
-        window.setNavigationBarColor(Color.parseColor("#070B1A"));
-        window.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                        | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
-        );
+        try {
+            Window window = getWindow();
+            if (window == null) return;
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            window.setStatusBarColor(Color.parseColor("#070B1A"));
+            window.setNavigationBarColor(Color.parseColor("#070B1A"));
+            window.setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                            | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+            );
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false);
-            WindowInsetsController controller = window.getInsetsController();
-            if (controller != null) {
-                controller.setSystemBarsAppearance(
-                        0,
-                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                );
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(false);
+                if (rootContainer != null) {
+                    rootContainer.post(() -> {
+                        try {
+                            WindowInsetsController controller = window.getInsetsController();
+                            if (controller != null) {
+                                controller.setSystemBarsAppearance(
+                                        0,
+                                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                                );
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                }
             }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -694,7 +759,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private class NativeBridge {
+    public class NativeBridge {
         @JavascriptInterface
         public void vibrate(int durationMs) {
             try {

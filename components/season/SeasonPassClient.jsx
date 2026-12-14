@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Crown, Lock, Sparkles } from "lucide-react";
 import { claimSeasonRewardAction } from "@/actions/season-pass";
 import { soundManager } from "@/lib/sound";
+import { useLang } from "@/components/common/LanguageProvider";
 
 export default function SeasonPassClient({ initialData }) {
   const router = useRouter();
+  const { t: tr } = useLang();
   const [data, setData] = useState(initialData);
   const [busyKey, setBusyKey] = useState("");
   const [toast, setToast] = useState({ ok: true, text: "" });
@@ -122,12 +124,12 @@ export default function SeasonPassClient({ initialData }) {
             {/* Free Track */}
             <div className="rounded-xl bg-royal-950/80 border border-white/10 p-2.5 flex flex-col justify-between gap-2">
               <div>
-                <span className="text-[10px] uppercase font-black text-sky-300">Free Pass</span>
+                <span className="text-[10px] uppercase font-black text-sky-300">{tr("freePass")}</span>
                 <p className="text-xs sm:text-sm font-extrabold text-white">🪙 {t.free.label}</p>
               </div>
               {t.freeClaimed ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Claimed
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {tr("claimed")}
                 </span>
               ) : t.unlocked ? (
                 <button
@@ -136,11 +138,11 @@ export default function SeasonPassClient({ initialData }) {
                   onClick={() => handleClaim(t.tier, "free")}
                   className="py-1.5 px-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-royal-950 font-black text-[11px] active:scale-95 transition"
                 >
-                  {busyKey === `${t.tier}:free` ? "..." : "Claim"}
+                  {busyKey === `${t.tier}:free` ? "..." : tr("claim")}
                 </button>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 font-bold">
-                  <Lock className="w-3 h-3" /> Locked
+                  <Lock className="w-3 h-3" /> {tr("locked")}
                 </span>
               )}
             </div>

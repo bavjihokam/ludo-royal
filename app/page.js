@@ -3,6 +3,7 @@ import { Crown, Flame, ShieldCheck, Trophy, Users } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
 import AvatarBadge from "@/components/common/AvatarBadge";
+import LocalizedText from "@/components/common/LocalizedText";
 import HomeActionGrid from "@/components/lobby/HomeActionGrid";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export default async function HomePage() {
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-extrabold px-3 py-1 rounded-full bg-gold-500/20 text-gold-300 border border-gold-400/30">
                 <Crown className="w-3.5 h-3.5" />
-                Original Edition
+                <LocalizedText k="heroBadge" />
               </span>
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mt-1.5">
                 LUDO{" "}
@@ -81,7 +82,7 @@ export default async function HomePage() {
                 </span>
               </h1>
               <p className="text-sm text-slate-200 mt-1">
-                Real-time multiplayer board arena with fair server dice & rankings.
+                <LocalizedText k="heroSub" />
               </p>
             </div>
           </div>

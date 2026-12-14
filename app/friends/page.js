@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
 import { computeRivalHeadToHead } from "@/lib/social-chat-service";
 import FriendsClient from "@/components/lobby/FriendsClient";
+import LocalizedText from "@/components/common/LocalizedText";
 
 export const dynamic = "force-dynamic";
 
@@ -89,9 +90,11 @@ export default async function FriendsPage() {
   return (
     <main className="max-w-4xl mx-auto px-4 py-6 space-y-5">
       <div>
-        <h1 className="text-2xl font-black text-white">Friends & Social</h1>
+        <h1 className="text-2xl font-black text-white">
+          <LocalizedText k="friendsPageTitle" />
+        </h1>
         <p className="text-xs text-slate-400">
-          Connect with players, see online status, and invite friends to private rooms
+          <LocalizedText k="friendsPageSub" />
         </p>
       </div>
 

@@ -6,6 +6,7 @@ import { ArrowLeft, Bot, Crown, RotateCcw, Trophy, Users, Volume2, VolumeX, Wifi
 import LudoBoard from "@/components/board/LudoBoard";
 import RoyalDice from "@/components/dice/RoyalDice";
 import ConfettiOverlay from "@/components/common/ConfettiOverlay";
+import { useLang } from "@/components/common/LanguageProvider";
 import {
   applyTokenMove,
   createInitialGameState,
@@ -16,6 +17,7 @@ import { COLOR_THEMES, getSeatColors } from "@/lib/game-rules";
 import { soundManager } from "@/lib/sound";
 
 export default function OfflineGameClient() {
+  const { t } = useLang();
   const [mode, setMode] = useState("ai"); // ai | local
   const [variant, setVariant] = useState("classic"); // classic | rush | team2v2
   const [difficulty, setDifficulty] = useState("medium");
@@ -98,7 +100,7 @@ export default function OfflineGameClient() {
         return res.ok ? res.state : prev;
       });
       setRolling(false);
-    }, 240);
+    }, 580);
   }, [canRoll, gameState, activePlayer]);
 
   const handleSelectToken = useCallback(
@@ -118,41 +120,52 @@ export default function OfflineGameClient() {
     [canMove]
   );
 
-  // Smart auto-move single legal move
+  // Smart auto-move single legal move (natural Ludo King pause so dice lands visibly first)
   useEffect(() => {
     if (!canMove || !smartAuto) return;
     if (gameState?.validMoves?.length === 1) {
       const only = gameState.validMoves[0];
-      const t = setTimeout(() => handleSelectToken(only), 280);
+      const t = setTimeout(() => handleSelectToken(only), 680);
       return () => clearTimeout(t);
     }
   }, [canMove, smartAuto, gameState?.validMoves, gameState?.moveSeq, handleSelectToken]);
 
-  // Pure Client-Side AI Driver (Zero Network!)
+  // Pure Client-Side AI Driver (Natural Human-Like Pacing, Zero Network!)
   useEffect(() => {
     if (!gameState || gameState.status !== "active") return;
     const ap = gameState.players[gameState.turnIndex];
     if (!ap || !ap.isBot || botRef.current) return;
 
     botRef.current = true;
-    const delay = gameState.phase === "ROLL" ? 320 : 280;
+    const isRollPhase = gameState.phase === "ROLL";
+    const delay = isRollPhase ? 850 : 750;
     const t = setTimeout(() => {
+      if (isRollPhase) {
+        setRolling(true);
+        soundManager.play("dice");
+        setTimeout(() => {
+          setGameState((prev) => {
+            if (!prev || prev.status !== "active") return prev;
+            const cur = prev.players[prev.turnIndex];
+            if (!cur || !cur.isBot || prev.phase !== "ROLL") return prev;
+            const r = rollDiceForState(prev, cur.userId);
+            return r.ok ? r.state : prev;
+          });
+          setRolling(false);
+          botRef.current = false;
+        }, 520);
+        return;
+      }
       setGameState((prev) => {
         if (!prev || prev.status !== "active") return prev;
         const cur = prev.players[prev.turnIndex];
-        if (!cur || !cur.isBot) return prev;
-        if (prev.phase === "ROLL") {
-          const r = rollDiceForState(prev, cur.userId);
-          return r.ok ? r.state : prev;
-        }
-        if (prev.phase === "MOVE") {
-          const pick = chooseAIMove(prev, cur.aiDifficulty || "medium");
-          if (pick === null || pick === undefined) return prev;
-          const m = applyTokenMove(prev, cur.userId, pick);
-          if (m.ok) {
-            if (m.gameFinished || m.reachedHome) setConfettiKey(Date.now());
-            return m.state;
-          }
+        if (!cur || !cur.isBot || prev.phase !== "MOVE") return prev;
+        const pick = chooseAIMove(prev, cur.aiDifficulty || "medium");
+        if (pick === null || pick === undefined) return prev;
+        const m = applyTokenMove(prev, cur.userId, pick);
+        if (m.ok) {
+          if (m.gameFinished || m.reachedHome) setConfettiKey(Date.now());
+          return m.state;
         }
         return prev;
       });
@@ -178,16 +191,14 @@ export default function OfflineGameClient() {
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
               <WifiOff className="w-3.5 h-3.5" /> Zero Internet Required
             </span>
-            <h1 className="text-2xl font-black text-white mt-2">Offline Royal Arena</h1>
-            <p className="text-xs text-slate-300">
-              Play vs Computer or Pass & Play anywhere — works 100% offline!
-            </p>
+            <h1 className="text-2xl font-black text-white mt-2">{t("offlineTitle")}</h1>
+            <p className="text-xs text-slate-300">{t("offlineDesc")}</p>
           </div>
           <Link
             href="/"
             className="px-3 py-2 rounded-xl bg-royal-800 border border-white/10 text-xs font-bold text-slate-200"
           >
-            ← Home
+            ← {t("home")}
           </Link>
         </div>
 
@@ -221,11 +232,12 @@ export default function OfflineGameClient() {
           {/* Variant */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-300">Game Variant</label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                { k: "classic", l: "👑 Classic" },
-                { k: "rush", l: "⚡ Rush" },
-                { k: "team2v2", l: "🤝 2v2 Team" },
+                { k: "classic", l: `👑 ${t("classicMode")}` },
+                { k: "rush", l: t("rushMode") },
+                { k: "magic", l: t("magicMode") },
+                { k: "team2v2", l: t("team2v2Mode") },
               ].map((v) => (
                 <button
                   key={v.k}
@@ -301,7 +313,7 @@ export default function OfflineGameClient() {
             onClick={startMatch}
             className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-sm shadow-gold active:scale-95 transition"
           >
-            🎲 Start Offline Match
+            {t("startOfflineMatch")}
           </button>
         </div>
       </div>
@@ -361,14 +373,14 @@ export default function OfflineGameClient() {
         >
           <div className="min-w-0">
             <p className="text-xs uppercase font-black text-gold-300">
-              {activePlayer?.isBot ? "Computer Turn..." : `${activePlayer?.username}'s Turn`}
+              {activePlayer?.isBot ? t("computerTurn") : `${activePlayer?.username}`}
             </p>
             <p className="text-xs text-slate-300 mt-0.5">
               {gameState.phase === "ROLL"
                 ? canRoll
-                  ? "Tap the Royal Die!"
-                  : "Rolling..."
-                : `Tap a glowing ${activeTheme.label} token (${gameState.diceValue})`}
+                  ? t("tapDiceToRoll")
+                  : t("waitingRoll")
+                : `${t("tapGlowingToken")} (${gameState.diceValue} ${t("steps")})`}
             </p>
           </div>
           <RoyalDice
@@ -377,7 +389,7 @@ export default function OfflineGameClient() {
             canRoll={canRoll}
             accentColor={activePlayer?.color || "red"}
             onRoll={handleRoll}
-            label="ROLL"
+            label={t("roll")}
           />
         </div>
       </main>

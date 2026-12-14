@@ -1,6 +1,7 @@
 import { Settings } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import SettingsPanel from "@/components/profile/SettingsPanel";
+import LocalizedText from "@/components/common/LocalizedText";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +13,10 @@ export default async function SettingsPage() {
       <div>
         <h1 className="text-2xl font-black text-white flex items-center gap-2">
           <Settings className="w-6 h-6 text-purple-400" />
-          Game Settings
+          <LocalizedText k="settingsPageTitle" />
         </h1>
         <p className="text-xs text-slate-400">
-          Customize audio, haptic feedback, auto-move & Android fullscreen controls
+          <LocalizedText k="settingsPageSub" />
         </p>
       </div>
 

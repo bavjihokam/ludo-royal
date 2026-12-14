@@ -30,8 +30,8 @@ aapt2 link \
   --auto-add-overlay \
   "${BUILD_DIR}/res.zip"
 
-echo "[3/6] Compiling Java sources (Java 11 bytecode)..."
-javac --release 11 \
+echo "[3/6] Compiling Java sources (Java 8 bytecode for universal Android compatibility)..."
+javac --release 8 \
   -cp "${ANDROID_JAR}" \
   -d "${OBJ_DIR}" \
   "${GEN_DIR}/com/ludoroyal/app/R.java" \
@@ -43,8 +43,8 @@ find "${OBJ_DIR}" -name '*.class' -print0 | xargs -0 d8 \
   --lib "${ANDROID_JAR}" \
   --output "${BIN_DIR}"
 
-echo "[5/6] Packaging classes.dex & aligning APK..."
-(cd "${BIN_DIR}" && zip -q -u unsigned.apk classes.dex)
+echo "[5/6] Packaging uncompressed classes.dex & aligning APK..."
+(cd "${BIN_DIR}" && zip -0 -q -u unsigned.apk classes.dex)
 zipalign -f -p 4 "${BIN_DIR}/unsigned.apk" "${BIN_DIR}/aligned.apk"
 
 if [ ! -f "${KEYSTORE}" ]; then

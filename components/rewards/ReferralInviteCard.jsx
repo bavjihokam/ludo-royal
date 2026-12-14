@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { Check, Copy, Share2, Users } from "lucide-react";
+import { useLang } from "@/components/common/LanguageProvider";
 
 export default function ReferralInviteCard({ referralCode }) {
+  const { t } = useLang();
   const [copied, setCopied] = useState(false);
 
   function getInviteUrl() {
@@ -36,7 +38,7 @@ export default function ReferralInviteCard({ referralCode }) {
             <Users className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-black text-white">Invite Friends & Earn Coins</h3>
+            <h3 className="text-sm sm:text-base font-black text-white">{t("inviteFriendsTitle")}</h3>
             <p className="text-[11px] text-slate-300">
               Share your 1-tap link — both you & your friend receive automatic Referral Bonus Coins!
             </p>
@@ -54,7 +56,7 @@ export default function ReferralInviteCard({ referralCode }) {
           className="py-2.5 px-3 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition"
         >
           {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-          {copied ? "Link Copied!" : "Copy Invite Link"}
+          {copied ? t("linkCopied") : t("copyInviteLink")}
         </button>
         <button
           type="button"
@@ -62,7 +64,7 @@ export default function ReferralInviteCard({ referralCode }) {
           className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-royal-950 font-black text-xs flex items-center justify-center gap-1.5 active:scale-95 transition"
         >
           <Share2 className="w-3.5 h-3.5" />
-          Share on WhatsApp
+          {t("shareWhatsApp")}
         </button>
       </div>
     </div>

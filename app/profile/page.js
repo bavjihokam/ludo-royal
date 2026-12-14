@@ -3,6 +3,7 @@ import { Award, Flame, Sparkles, Swords, Trophy } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { BADGE_CATALOG, computeUnlockedBadges, getLevelProgress } from "@/lib/progression";
 import ProfileEditor from "@/components/profile/ProfileEditor";
+import LocalizedText from "@/components/common/LocalizedText";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +27,11 @@ export default async function ProfilePage() {
     <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-black text-white">My Royal Profile</h1>
+          <h1 className="text-2xl font-black text-white">
+            <LocalizedText k="profilePageTitle" />
+          </h1>
           <p className="text-xs text-slate-400">
-            Manage your player identity, XP level, achievement badges & career stats
+            <LocalizedText k="profilePageSub" />
           </p>
         </div>
         <div className="flex items-center gap-2">

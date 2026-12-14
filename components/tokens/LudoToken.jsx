@@ -28,7 +28,7 @@ export default function LudoToken({
       }}
       style={{
         cursor: selectable ? "pointer" : "default",
-        transition: "transform 105ms cubic-bezier(0.22, 1, 0.36, 1)",
+        transition: "transform 175ms cubic-bezier(0.22, 1, 0.36, 1)",
       }}
     >
       {/* Generous invisible thumb tap area for Android touchscreens */}

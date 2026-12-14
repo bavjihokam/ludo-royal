@@ -26,6 +26,7 @@ import WinnerShareCard from "./WinnerShareCard";
 import RoyalDice from "@/components/dice/RoyalDice";
 import AvatarBadge from "@/components/common/AvatarBadge";
 import ConfettiOverlay from "@/components/common/ConfettiOverlay";
+import { useLang } from "@/components/common/LanguageProvider";
 import LiveCommsPanel from "@/components/comms/LiveCommsPanel";
 import { COLOR_THEMES } from "@/lib/game-rules";
 import { getProfileFrameRing } from "@/lib/cosmetics";
@@ -136,6 +137,7 @@ function CornerPlayerPill({
 
 export default function GameArena({ initialMatch, currentUser }) {
   const router = useRouter();
+  const { t } = useLang();
   const matchId = initialMatch.matchId;
   const isRealtimeMode = ["online", "private", "quick"].includes(initialMatch.mode);
 
@@ -351,7 +353,7 @@ export default function GameArena({ initialMatch, currentUser }) {
     return () => clearInterval(id);
   }, [gameState?.turnDeadline, gameState?.status, isRealtimeMode, matchId]);
 
-  // AI Turn Driver (runs in AI mode AND for bots inside serverless rooms when Socket.IO is offline)
+  // AI Turn Driver (Natural Human-Like Pacing: 850ms roll think + 500ms visible dice tumble, 750ms move think)
   useEffect(() => {
     if ((isRealtimeMode && socketConnected) || !gameState || gameState.status !== "active") return;
     const active = gameState.players[gameState.turnIndex];
@@ -359,11 +361,20 @@ export default function GameArena({ initialMatch, currentUser }) {
     if (botBusyRef.current) return;
 
     botBusyRef.current = true;
-    const delay = gameState.phase === "ROLL" ? 300 : 260;
+    const isRollPhase = gameState.phase === "ROLL";
+    const delay = isRollPhase ? 850 : 750;
     const timer = setTimeout(async () => {
       try {
-        if (gameState.phase === "ROLL") setRolling(true);
+        const started = Date.now();
+        if (isRollPhase) {
+          setRolling(true);
+          soundManager.play("dice");
+        }
         const res = await runBotStepServerAction(matchId);
+        if (isRollPhase) {
+          const waitMore = Math.max(0, 500 - (Date.now() - started));
+          if (waitMore > 0) await new Promise((r) => setTimeout(r, waitMore));
+        }
         setRolling(false);
         if (res?.ok && res.state) {
           setGameState(res.state);
@@ -393,6 +404,7 @@ export default function GameArena({ initialMatch, currentUser }) {
 
   const handleRoll = useCallback(async () => {
     if (!canRoll) return;
+    const rollStart = Date.now();
     setBusy(true);
     setRolling(true);
     setErrorMsg("");
@@ -400,14 +412,19 @@ export default function GameArena({ initialMatch, currentUser }) {
 
     if (isRealtimeMode && socketConnected && socketRef.current) {
       socketRef.current.emit("match:roll", { matchId }, (res) => {
-        setRolling(false);
-        setBusy(false);
-        if (!res?.ok && res?.error) {
-          setErrorMsg(res.error);
-        }
+        const waitMore = Math.max(0, 580 - (Date.now() - rollStart));
+        setTimeout(() => {
+          setRolling(false);
+          setBusy(false);
+          if (!res?.ok && res?.error) {
+            setErrorMsg(res.error);
+          }
+        }, waitMore);
       });
     } else {
       const res = await rollDiceServerAction(matchId);
+      const waitMore = Math.max(0, 580 - (Date.now() - rollStart));
+      if (waitMore > 0) await new Promise((r) => setTimeout(r, waitMore));
       setRolling(false);
       setBusy(false);
       if (res?.ok && res.state) {
@@ -444,14 +461,14 @@ export default function GameArena({ initialMatch, currentUser }) {
     [canMove, isRealtimeMode, socketConnected, matchId]
   );
 
-  // Smart Auto-Move (Ludo King Style): auto-hops when only 1 legal move exists!
+  // Smart Auto-Move (Ludo King Style): natural 680ms pause after dice lands so player sees roll first!
   useEffect(() => {
     if (!canMove || !smartAutoMove) return;
     if (gameState.validMoves && gameState.validMoves.length === 1) {
       const onlyToken = gameState.validMoves[0];
       const t = setTimeout(() => {
         handleSelectToken(onlyToken);
-      }, 300);
+      }, 680);
       return () => clearTimeout(t);
     }
   }, [
@@ -530,7 +547,7 @@ export default function GameArena({ initialMatch, currentUser }) {
   }
 
   async function handleForfeit() {
-    if (!window.confirm("Forfeit and leave this match?")) return;
+    if (!window.confirm(t("forfeitConfirm"))) return;
     if (isRealtimeMode && socketConnected && socketRef.current) {
       socketRef.current.emit("match:forfeit", { matchId }, () => {
         router.push("/lobby");
@@ -588,12 +605,12 @@ export default function GameArena({ initialMatch, currentUser }) {
             <div className="flex items-center gap-1.5">
               <span className="text-xs sm:text-sm font-black text-gold-300 uppercase tracking-wide truncate">
                 {gameState.mode === "ai"
-                  ? "VS Computer"
+                  ? t("vsComputer")
                   : gameState.mode === "local"
-                    ? "Pass & Play"
+                    ? t("passAndPlay")
                     : gameState.mode === "private"
                       ? `Room ${initialMatch.roomCode || ""}`
-                      : "Online Royal"}
+                      : t("onlineRoyal")}
               </span>
               {gameState.variant === "rush" && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-black shrink-0">
@@ -640,7 +657,7 @@ export default function GameArena({ initialMatch, currentUser }) {
             }`}
             title="Smart Auto-Move (Auto-hop when only 1 valid move)"
           >
-            ⚡Auto
+            {t("autoShort")}
           </button>
           <button
             type="button"
@@ -843,11 +860,11 @@ export default function GameArena({ initialMatch, currentUser }) {
                   <p className="text-xs uppercase tracking-wider font-black text-gold-300">
                     {isMyTurn
                       ? gameState.mode === "local"
-                        ? `${activePlayer?.username}'s Turn`
-                        : "YOUR TURN!"
+                        ? `${activePlayer?.username}`
+                        : t("yourTurn")
                       : activePlayer?.isBot
-                        ? "Computer Turn..."
-                        : "Opponent's Turn"}
+                        ? t("computerTurn")
+                        : t("opponentTurn")}
                   </p>
                   <p className="text-sm sm:text-base font-black text-white truncate flex items-center gap-1.5">
                     <span
@@ -863,17 +880,17 @@ export default function GameArena({ initialMatch, currentUser }) {
               <p className="text-xs sm:text-sm text-slate-200 font-semibold leading-snug">
                 {gameState.phase === "ROLL"
                   ? canRoll
-                    ? "Tap the Royal Die to roll!"
-                    : "Waiting for dice roll..."
+                    ? t("tapDiceToRoll")
+                    : t("waitingRoll")
                   : canMove
-                    ? `Tap a glowing ${activeTheme.label} token (${gameState.diceValue} steps)`
-                    : `Rolled ${gameState.diceValue} — moving...`}
+                    ? `${t("tapGlowingToken")} (${gameState.diceValue} ${t("steps")})`
+                    : `${t("rolled")} ${gameState.diceValue} — ${t("moving")}`}
               </p>
 
               {isRealtimeMode && gameState.status === "active" && secondsLeft > 0 && (
                 <div className="pt-1">
                   <div className="flex justify-between text-xs text-slate-300 font-bold mb-1">
-                    <span>Timer</span>
+                    <span>{t("timer")}</span>
                     <span className={secondsLeft <= 7 ? "text-red-400" : "text-gold-300"}>
                       {secondsLeft}s
                     </span>
@@ -898,7 +915,7 @@ export default function GameArena({ initialMatch, currentUser }) {
               accentColor={activePlayer?.color || "red"}
               diceSkin={currentUser.equipped?.diceSkin || null}
               onRoll={handleRoll}
-              label="ROLL"
+              label={t("roll")}
             />
           </div>
 
@@ -911,7 +928,7 @@ export default function GameArena({ initialMatch, currentUser }) {
                 className="px-2.5 py-1.5 rounded-xl bg-royal-900 border border-white/10 text-xs font-bold text-gold-300 flex items-center gap-1 shrink-0 active:scale-95 transition"
               >
                 <Smile className="w-3.5 h-3.5" />
-                <span>React</span>
+                <span>{t("react")}</span>
               </button>
               <div className="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar">
                 {(reactionsOpen ? REACTION_EMOJIS : REACTION_EMOJIS.slice(0, 6)).map((emoji) => (
@@ -950,7 +967,7 @@ export default function GameArena({ initialMatch, currentUser }) {
               onClick={handleForfeit}
               className="w-full py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 text-xs sm:text-sm font-bold transition"
             >
-              Forfeit & Exit Match
+              {t("forfeitExit")}
             </button>
           )}
         </div>
@@ -986,12 +1003,12 @@ export default function GameArena({ initialMatch, currentUser }) {
               <p className="text-xs uppercase tracking-widest text-gold-300 font-bold">
                 {gameState.winningTeam
                   ? `2v2 Team ${gameState.winningTeam} Victory`
-                  : "Royal Match Complete"}
+                  : t("matchComplete")}
               </p>
               <h2 className="text-2xl font-black text-white mt-1">
                 {gameState.winningTeam
-                  ? `Team ${gameState.winningTeam} Wins!`
-                  : `${gameState.rankings?.[0]?.username || "Champion"} Wins!`}
+                  ? `Team ${gameState.winningTeam} ${t("wins")}`
+                  : `${gameState.rankings?.[0]?.username || "Champion"} ${t("wins")}`}
               </h2>
             </div>
 
@@ -1040,7 +1057,7 @@ export default function GameArena({ initialMatch, currentUser }) {
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 text-royal-950 font-black text-sm shadow-gold flex items-center justify-center gap-2"
                 >
                   <Trophy className="w-4 h-4" />
-                  View Tournament Bracket
+                  {t("viewBracket")}
                 </button>
               ) : (
                 <button
@@ -1050,7 +1067,7 @@ export default function GameArena({ initialMatch, currentUser }) {
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 disabled:opacity-60 text-royal-950 font-black text-sm shadow-gold flex items-center justify-center gap-2 active:scale-95 transition"
                 >
                   <RotateCcw className={`w-4 h-4 ${rematchBusy ? "animate-spin" : ""}`} />
-                  {rematchBusy ? "Creating Rematch..." : "1-Tap Rematch"}
+                  {rematchBusy ? t("creatingRematch") : t("rematchBtn")}
                 </button>
               )}
 
@@ -1060,14 +1077,14 @@ export default function GameArena({ initialMatch, currentUser }) {
                   onClick={() => router.push("/")}
                   className="py-3 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 font-bold text-xs sm:text-sm"
                 >
-                  Home Screen
+                  {t("homeScreen")}
                 </button>
                 <button
                   type="button"
                   onClick={() => router.push(isRealtimeMode ? "/lobby" : "/leaderboard")}
                   className="py-3 rounded-xl bg-royal-800 hover:bg-royal-700 border border-white/10 font-bold text-xs sm:text-sm text-gold-300"
                 >
-                  {isRealtimeMode ? "Multiplayer Lobby" : "Leaderboard"}
+                  {isRealtimeMode ? t("multiplayerLobby") : t("leaderboard")}
                 </button>
               </div>
 

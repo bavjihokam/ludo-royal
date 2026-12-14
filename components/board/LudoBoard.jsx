@@ -84,13 +84,13 @@ export default function LudoBoard({
           } else if (ev.type === "LANDED_SAFE") {
             soundManager.play("safe");
           }
-          setTimeout(() => setBurstFx(null), 950);
+          setTimeout(() => setBurstFx(null), 1050);
           return;
         }
         setAnimOverride({ key, row: coords[0], col: coords[1] });
         soundManager.play("move");
         stepIdx += 1;
-        setTimeout(tick, 105);
+        setTimeout(tick, 190);
       };
 
       tick();

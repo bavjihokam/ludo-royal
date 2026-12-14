@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { Ticket } from "lucide-react";
 import { redeemPromoCodeAction } from "@/actions/promos";
 import { soundManager } from "@/lib/sound";
+import { useLang } from "@/components/common/LanguageProvider";
 
 export default function PromoRedeemBox() {
   const router = useRouter();
+  const { t } = useLang();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -44,7 +46,7 @@ export default function PromoRedeemBox() {
             <Ticket className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-black text-white">Redeem Promo / Gift Code</h3>
+            <h3 className="text-sm sm:text-base font-black text-white">{t("redeemPromoTitle")}</h3>
             <p className="text-[11px] text-slate-300">
               Try <span className="font-mono text-gold-300 font-black">ROYAL500</span> for 500 Free Coins!
             </p>
@@ -65,7 +67,7 @@ export default function PromoRedeemBox() {
           disabled={busy || !code.trim()}
           className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold-400 to-gold-600 disabled:opacity-50 text-royal-950 font-black text-xs sm:text-sm shrink-0 active:scale-95 transition"
         >
-          {busy ? "..." : "Redeem"}
+          {busy ? "..." : t("redeemBtn")}
         </button>
       </div>
 

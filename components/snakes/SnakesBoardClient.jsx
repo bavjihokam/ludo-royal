@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Bot, Crown, RotateCcw, Trophy, Users, Volume2, VolumeX } from "lucide-react";
 import RoyalDice from "@/components/dice/RoyalDice";
 import ConfettiOverlay from "@/components/common/ConfettiOverlay";
+import { useLang } from "@/components/common/LanguageProvider";
 import {
   LADDERS,
   SNAKES,
@@ -79,6 +80,7 @@ function SnakeGraphic({ from, to, color }) {
 }
 
 export default function SnakesBoardClient({ username = "You" }) {
+  const { t } = useLang();
   const [mode, setMode] = useState("ai");
   const [playerCount, setPlayerCount] = useState(2);
   const [state, setState] = useState(null);
@@ -139,10 +141,10 @@ export default function SnakesBoardClient({ username = "You" }) {
         return next;
       });
       setRolling(false);
-    }, 300);
+    }, 580);
   }, [state, rolling, mode]);
 
-  // Bot turn driver
+  // Bot turn driver (natural human-like pace)
   useEffect(() => {
     if (!state || state.status !== "active" || rolling || botBusy.current) return;
     const ap = state.players[state.turnIndex];
@@ -151,7 +153,7 @@ export default function SnakesBoardClient({ username = "You" }) {
     const t = setTimeout(() => {
       botBusy.current = false;
       performRoll();
-    }, 520);
+    }, 950);
     return () => {
       clearTimeout(t);
       botBusy.current = false;
@@ -175,13 +177,11 @@ export default function SnakesBoardClient({ username = "You" }) {
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300">
               🐍 Classic Board #2
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-white mt-1.5">Snakes & Ladders</h1>
-            <p className="text-xs text-slate-300">
-              Saanp Seedhi Royal Edition — Climb golden ladders, dodge snakes, race to 100!
-            </p>
+            <h1 className="text-2xl sm:text-3xl font-black text-white mt-1.5">{t("snakesTitle")}</h1>
+            <p className="text-xs text-slate-300">{t("snakesDesc")}</p>
           </div>
           <Link href="/" className="px-3 py-2 rounded-xl bg-royal-800 border border-white/10 text-xs font-bold">
-            ← Home
+            ← {t("home")}
           </Link>
         </div>
 
@@ -236,7 +236,7 @@ export default function SnakesBoardClient({ username = "You" }) {
             onClick={startMatch}
             className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-royal-950 font-black text-sm shadow-gold active:scale-95 transition"
           >
-            🐍 Start Snakes & Ladders
+            {t("startSnakes")}
           </button>
         </div>
       </div>
@@ -348,7 +348,7 @@ export default function SnakesBoardClient({ username = "You" }) {
                 <g
                   key={p.id}
                   transform={`translate(${tx}, ${ty})`}
-                  style={{ transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+                  style={{ transition: "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)" }}
                 >
                   <circle cx={0} cy={0} r={0.25} fill={p.color} stroke="#FFFFFF" strokeWidth="0.06" />
                   <circle cx={0} cy={0} r={0.09} fill="#FEF08A" />
@@ -362,7 +362,7 @@ export default function SnakesBoardClient({ username = "You" }) {
         <div className="w-full rounded-2xl px-3.5 py-2.5 bg-royal-900 border-2 border-emerald-400/50 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs uppercase font-black text-emerald-300">
-              {activePlayer?.isBot ? "Computer Rolling..." : `${activePlayer?.username}'s Turn`}
+              {activePlayer?.isBot ? t("computerRolling") : activePlayer?.username}
             </p>
             <p className="text-xs text-slate-300 mt-0.5 truncate">{state.lastMessage}</p>
           </div>
@@ -372,7 +372,7 @@ export default function SnakesBoardClient({ username = "You" }) {
             canRoll={canRoll}
             accentColor={state.turnIndex === 0 ? "red" : state.turnIndex === 1 ? "green" : "yellow"}
             onRoll={performRoll}
-            label="ROLL"
+            label={t("roll")}
           />
         </div>
       </main>

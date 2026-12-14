@@ -6,9 +6,11 @@ import { Sparkles } from "lucide-react";
 import ConfettiOverlay from "@/components/common/ConfettiOverlay";
 import { openMysteryChestAction } from "@/actions/chests";
 import { soundManager } from "@/lib/sound";
+import { useLang } from "@/components/common/LanguageProvider";
 
 export default function MysteryChestsPanel({ initialStatus }) {
   const router = useRouter();
+  const { t } = useLang();
   const [status, setStatus] = useState(initialStatus);
   const [shaking, setShaking] = useState(false);
   const [dropResult, setDropResult] = useState(null);
@@ -45,7 +47,7 @@ export default function MysteryChestsPanel({ initialStatus }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-gold-500/20 text-gold-300">
-            <Sparkles className="w-3 h-3" /> Royal Mystery Chests
+            <Sparkles className="w-3 h-3" /> {t("mysteryChestsTag")}
           </span>
           <h3 className="text-lg font-black text-white mt-1">
             {status.nextChest.emoji} {status.nextChest.name}
@@ -66,10 +68,10 @@ export default function MysteryChestsPanel({ initialStatus }) {
           } ${shaking ? "animate-bounce" : ""}`}
         >
           {shaking
-            ? "Opening..."
+            ? t("opening")
             : status.availableCount > 0
-              ? `🎁 Open Chest (${status.availableCount} Ready!)`
-              : `🔒 Win ${status.winsNeeded} More`}
+              ? `🎁 ${t("openChest")} (${status.availableCount})`
+              : `🔒 ${t("locked")} (${status.winsTowardNext}/3)`}
         </button>
       </div>
 

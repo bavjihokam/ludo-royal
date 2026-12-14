@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowDownLeft, ArrowUpRight, Coins, Gift, ShieldAlert } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getGameWalletHistory, getOrCreateGameWallet } from "@/lib/wallet-service";
+import LocalizedText from "@/components/common/LocalizedText";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function GameWalletPage() {
           </span>
           <h1 className="text-2xl font-black text-white mt-1 flex items-center gap-2">
             <Coins className="w-6 h-6 text-gold-400" />
-            Royal Coin Wallet
+            <LocalizedText k="walletPageTitle" />
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">

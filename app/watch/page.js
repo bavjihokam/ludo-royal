@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Eye, Radio, Trophy } from "lucide-react";
 import { listPublicLiveMatchesAction } from "@/actions/spectate";
+import LocalizedText from "@/components/common/LocalizedText";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +15,11 @@ export default async function WatchLivePage() {
           <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase px-2.5 py-1 rounded-full bg-red-600/20 text-red-300 border border-red-400/35">
             <Radio className="w-3.5 h-3.5 animate-pulse" /> Royal TV • Public Live Arena
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-white mt-1.5">Watch Live Matches</h1>
+          <h1 className="text-2xl sm:text-3xl font-black text-white mt-1.5">
+            <LocalizedText k="watchPageTitle" />
+          </h1>
           <p className="text-xs text-slate-300">
-            Spectate ongoing online & tournament matches in real time and send live cheer emojis!
+            <LocalizedText k="watchPageSub" />
           </p>
         </div>
         <Link href="/lobby" className="px-4 py-2 rounded-xl bg-gold-500 text-royal-950 font-black text-xs">
